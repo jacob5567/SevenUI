@@ -1,8 +1,8 @@
 # Plan for the open Super Productivity tasks
 
-**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since. Phase G has not started.
+**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since; Phase K shipped as 1.10.1. Phase N plans the panels found still in the game's look on 2026-11-24. Phase G has not started.
 
-This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both) and 36 for K to M.
+This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M); and two added on 2026-11-24 for the panels still in the game's look (Phase N). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both), 36 for K to M and 16 for N.
 
 ## Why this order
 
@@ -213,9 +213,9 @@ Why this order:
 
 **Release point:** a feature release, 1.10.0. **Shipped as 1.10.0** (2026-11-24). The item scrapper also wraps at six columns, and its strip says how many stacks a pick takes (up to 10) and gives that much scrap.
 
-## Tasks added after 1.10.0 (Phases K to M)
+## Tasks added after 1.10.0 (Phases K to N)
 
-Five tasks were triaged between 2026-11-21 and 2026-11-22 and had no phase: two bugs, the CHEF's crafting dialog found in the H11 audit, and two tasks that carry SevenUI's tier shades past the HUD's panels. They run in the order K, L, M, then G.
+Five tasks were triaged between 2026-11-21 and 2026-11-22 and had no phase: two bugs, the CHEF's crafting dialog found in the H11 audit, and two tasks that carry SevenUI's tier shades past the HUD's panels. They run in the order K, L, M, then N (added 2026-11-24), then G.
 
 Why this order:
 
@@ -267,15 +267,32 @@ Why this order:
 **Tests:** `pickers`, `panels` and `scoreboard`, then the full run. M1: one pickup per tier spawned in front of the player, each `Highlight.GetColor()` equal to SevenUI's shade, and the game's color with the setting off. M2: an icon's rim pixels match the shade, and are the original with the setting off.
 **Manual check:** the outlines on a bright and a dark stage, the hover outline and the unaffordable grey (M1); the icons at the HUD's real sizes, with Hallowed Concepts' items and a modded item (M2).
 
-**Release point:** a feature release, 1.12.0. Then Phase G.
+**Release point:** a feature release, 1.12.0. Then Phase N.
+
+### Phase N: the panels still in the game's look (16 h)
+
+Found on 2026-11-24, when Jacob asked for other dialogs like the CHEF's. The picker suite opens every pick-an-item prefab from a Command cube, and logs "SevenUI leaves … in the game's look" for each panel it doesn't restyle. The remote operation panel isn't a pick-an-item panel, and SevenUI has no code for it. Panels nothing in the game opens (the drone cleanup panel, the cut Drone Upgrade Station's, the first trial blessing panel) stay out.
+
+| # | Task | Est. | Depends on |
+|---|---|---|---|
+| N1 | Restyle the item pickers still in the game's look | 8 h | L1 |
+| N2 | Restyle the Remote Operation drone picker | 8 h | J2 |
+
+- N1 covers the Shrine of Rebirth's "Offer Item" (`RebirthPickerPanel`), the Charity Node's (`SolusVendorShrinePickerPanel-Variant`), the acolyte unlock on Champ Rush (`UnlockableAcolytePickerPanel`), the trial blessings (`TrialPotentialInitialPickerPanel`, `TrialPotentialBlessingPickerPanelB`) and Ultima's potential (`UltimalPotentialPickerPanel`). All are the game's `PickupPickerPanel`, but `PickupSource.For` turns them down: a different class, or buttons not straight under the main panel's content. The first step reads each prefab (UnityPy, `ror2-game-lookup` §4) and lists why, then extends `PickupSource` to the layouts that fit the picker design, and asks Jacob about any that don't. After L1, since the CHEF's `MealPrepPickerPanel` fails the same check and its fix may be shared.
+- N2 is `RoR2.UI.RemoteOperationDronePickerPanel` (DLC3), which the game opens under the HUD while you are dead and spectating, unless Death is on (`CameraRigControllerSpectateControls`). It lists the drones you can pilot with their cost; undiscovered or unaffordable ones are black. It gets the scrappers' grid of dark slots and the pickers' header and Cancel; mock it up first. Read only: never call its `SetUser` or the spectate controls' open and close methods; the cheat command `remote_operation` opens it for tests.
+
+**Tests:** `pickers`, then the full run. N1: each of these panels, opened from its Command cube as now, checked as styled (`CheckStyled`) instead of logged as left alone, and back in the game's look with `RestyleItemPickers` off. N2: the panel opened with `remote_operation` after the player dies, its grid and header checked and both looks shot.
+**Manual check:** each N1 panel at its own interactable where it can be reached (Shrine of Rebirth, a Charity Node, the acolyte unlock, a trial, the Veil of Memory); N2 by dying with drones out, with the mouse and a gamepad.
+
+**Release point:** a feature release, 1.13.0. Then Phase G.
 
 ## Phase G: large design jobs (81 h)
 
 | # | Task | Est. | Depends on | Status |
 |---|---|---|---|---|
-| G1 | New icons for Drifter's display and the Radar Scanner | 13 h | C1 | Not started; after Phase M |
-| G2 | A background for each item picker | 34 h | D1, E3, J2 | Not started; after Phase M |
-| G3 | Restyle the character select screen | 34 h | D6 | Not started; after Phase M |
+| G1 | New icons for Drifter's display and the Radar Scanner | 13 h | C1 | Not started; after Phase N |
+| G2 | A background for each item picker | 34 h | D1, E3, J2 | Not started; after Phase N |
+| G3 | Restyle the character select screen | 34 h | D6 | Not started; after Phase N |
 
 - G1 follows C1 so the icons are drawn at the display's final size.
 - G2 follows D1, E3 and J2 so the backgrounds are designed for every picker state, including the empty one, and for both scrappers in their shared design. Split it into one subtask per picker once the designs are agreed, as its notes say.
