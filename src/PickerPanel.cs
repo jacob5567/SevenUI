@@ -103,6 +103,7 @@ namespace SevenUI
         private readonly PickerLegend legend;
         private readonly PickerSlots slots;
         private readonly PickerExchange exchange;
+        private readonly PickerRecipe recipe;
         private readonly PickerLayout layout;
         private object shownOptions;
         private int shownOptionCount;
@@ -115,7 +116,7 @@ namespace SevenUI
             this.hud = hud;
             mainPanel = source.MainPanel;
             juice = source.Juice;
-            Transform titleObject = juice.Find(TitleName);
+            Transform titleObject = source.TitlePart;
             TMP_Text title = titleObject ? titleObject.GetComponent<TMP_Text>() : null;
             ui = new PickerUi(this, source, recorder, juice, title);
             cards = new PickerCards(this, ui);
@@ -124,13 +125,14 @@ namespace SevenUI
             legend = new PickerLegend(ui);
             slots = new PickerSlots(this, ui);
             exchange = new PickerExchange(this, ui, source);
-            layout = new PickerLayout(this, ui, cards, grid, slots, exchange);
+            recipe = source is CraftingSource crafting ? new PickerRecipe(this, ui, crafting) : null;
+            layout = new PickerLayout(this, ui, cards, grid, slots, exchange, recipe);
         }
 
-        // The item pickers, or the item scrapper's panel (the same class, laid out as the Drone Scrapper's).
+        // The item pickers, the item scrapper's panel (the same class, laid out as the Drone Scrapper's), or the CHEF's.
         public static PickerPanel For(PickupPickerPanel panel, HUD hud)
         {
-            PickerSource source = (PickerSource)PickupSource.For(panel) ?? ScrapperSource.For(panel);
+            PickerSource source = (PickerSource)PickupSource.For(panel) ?? (PickerSource)ScrapperSource.For(panel) ?? CraftingSource.For(panel);
             return source != null ? new PickerPanel(source, hud) : null;
         }
 
@@ -146,7 +148,7 @@ namespace SevenUI
         public Component Component => source.Component;
 
         // The item panel's own class (the item pickers' and the item scrapper's); null for the Drone Scrapper's.
-        public PickupPickerPanel Panel => (source as PickupSource)?.Panel ?? (source as ScrapperSource)?.ItemPanel;
+        public PickupPickerPanel Panel => (source as PickupSource)?.Panel ?? (source as ScrapperSource)?.ItemPanel ?? (source as CraftingSource)?.Panel;
 
         public bool Styled => shownOptions != null;
 
@@ -185,6 +187,9 @@ namespace SevenUI
 
         // The scrappers' exchange strip; its strip is null for the other pickers. Read by the SevenUI.Tests plugin.
         internal PickerExchange Exchange => exchange;
+
+        // The CHEF's recipe cards and Confirm; null for the other pickers. Read by the SevenUI.Tests plugin.
+        internal PickerRecipe Recipe => recipe;
         // Counts changes to the options' shown descriptions (their corruption lines), so the details are measured again.
         public int DescriptionsVersion { get; private set; }
 
@@ -205,6 +210,7 @@ namespace SevenUI
             EmptyMessage = null;
             slots.Clear();
             exchange.Clear();
+            recipe?.Clear();
             shownFont = null;
             cancel.Clear();
             source.Restored();
@@ -269,9 +275,18 @@ namespace SevenUI
             {
                 grid.KeepColumns();
             }
+            recipe?.Update(inventory);
             if (slots.DetailsName)
             {
-                slots.ShowDetails(hovered >= 0 ? hovered : detailsIndex >= 0 ? detailsIndex : 0);
+                PickupDef featured = recipe?.Featured(hovered >= 0);
+                if (featured != null)
+                {
+                    slots.ShowFeatured(featured, ui.FullDescriptions, recipe.IsResult(featured) ? StackChange.Gain : StackChange.Lose);
+                }
+                else
+                {
+                    slots.ShowDetails(hovered >= 0 ? hovered : detailsIndex >= 0 ? detailsIndex : 0);
+                }
                 exchange.Show(slots.DetailsIndex, inventory);
             }
         }
@@ -324,7 +339,8 @@ namespace SevenUI
 
             foreach (Transform child in juice)
             {
-                if (child == source.ContentRoot || child.name.StartsWith(SevenUIPrefix) || System.Array.IndexOf(KeptParts, child.name) >= 0) continue;
+                if (child == source.ContentRoot || child.name.StartsWith(SevenUIPrefix) || System.Array.IndexOf(KeptParts, child.name) >= 0 ||
+                    source.Keeps(child)) continue;
                 recorder.SetActive(child.gameObject, false);
             }
             if (!Cards)
@@ -360,6 +376,7 @@ namespace SevenUI
             if (!Cards)
             {
                 slots.AddDetails();
+                recipe?.Add();
                 if (source.Exchanges)
                 {
                     // The option's name moves to the exchange strip.

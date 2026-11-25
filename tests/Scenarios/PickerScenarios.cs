@@ -619,7 +619,7 @@ namespace SevenUI.Tests
             Transform juice = panel.Source.Juice;
             string art = string.Join(", ", juice.Cast<Transform>()
                 .Where(child => child.gameObject.activeSelf && child != panel.Source.ContentRoot && !child.name.StartsWith(SevenUIPrefix) &&
-                                !KeptParts.Contains(child.name))
+                                !KeptParts.Contains(child.name) && !panel.Source.Keeps(child) && child != panel.Title?.transform)
                 .Select(child => child.name));
             return art.Length > 0 ? $"the game's art is showing again: {art}" : null;
         }

@@ -26,11 +26,13 @@ namespace SevenUI
         private int measuredVersion = -1;
         private float tallestDetails;
         private readonly PickerExchange exchange;
+        private readonly PickerRecipe recipe;
 
         public PickerLayout(PickerPanel owner, PickerUi ui, PickerCards cards, PickerGrid pickerGrid, PickerSlots slots,
-            PickerExchange exchange)
+            PickerExchange exchange, PickerRecipe recipe)
         {
             this.exchange = exchange;
+            this.recipe = recipe;
             this.owner = owner;
             this.ui = ui;
             this.cards = cards;
@@ -144,6 +146,16 @@ namespace SevenUI
                 }
                 grid.cellSize = new Vector2(SlotSize, SlotSize);
                 float y = StripHeight + PartGap;
+                // The CHEF's recipe cards between the header and the grid, and the game's line for what the dialog does
+                // at the header's right.
+                bool crafts = recipe != null && recipe.Shown;
+                if (crafts)
+                {
+                    float contextHeight = recipe.ContextText.GetPreferredValues("A").y;
+                    recipe.PlaceContext(PaddingX, (StripHeight - contextHeight) / 2f, textWidth, contextHeight);
+                    recipe.Place(PaddingX, y, textWidth);
+                    y += PickerRecipe.CardHeight + PartGap;
+                }
                 // A scroll view shows no more than so many rows; the rest scrolls.
                 float shownHeight = Mathf.Min(gridHeight, source.MaxContentHeight);
                 source.PlaceContent(PaddingX, y, gridWidth, shownHeight, gridHeight);
@@ -157,9 +169,12 @@ namespace SevenUI
                 // centered on the screen, so the grid keeps its place and only the bottom moves as the item changes.
                 float detailsHeight = TallestDetails(textWidth);
                 int detailsIndex = slots.DetailsIndex;
-                ItemStatsText.Parts shown = detailsIndex >= 0 && detailsIndex < count ? buttons[detailsIndex].Parts : new ItemStatsText.Parts();
+                bool featured = detailsIndex == PickerSlots.FeaturedIndex;
+                ItemStatsText.Parts shown = featured ? slots.FeaturedParts
+                    : detailsIndex >= 0 && detailsIndex < count ? buttons[detailsIndex].Parts : new ItemStatsText.Parts();
                 slots.DetailsStats.Set(shown);
-                string shownText = detailsIndex >= 0 && detailsIndex < count ? buttons[detailsIndex].ShownDescription : "";
+                string shownText = featured ? slots.FeaturedDescription
+                    : detailsIndex >= 0 && detailsIndex < count ? buttons[detailsIndex].ShownDescription : "";
                 float shownDescription = slots.DetailsDescription.GetPreferredValues(shownText, textWidth, 0f).y;
                 TopLeft(slots.DetailsName.rectTransform, PaddingX, y, textWidth, nameHeight);
                 y += nameHeight + NameGap;
@@ -167,7 +182,15 @@ namespace SevenUI
                 float shownStats = slots.DetailsStats.Layout(PaddingX, y + shownDescription, textWidth);
                 // A scrapper's exchange strip across the bottom, edge to edge, ending the panel.
                 float detailsBottom = y + shownDescription + shownStats;
-                if (trades)
+                if (crafts)
+                {
+                    // Cancel and Confirm in a footer at the panel's bottom right.
+                    float footer = detailsBottom + PartGap;
+                    recipe.PlaceConfirm(footer, width);
+                    size = new Vector2(width, footer + CancelHeight + PaddingBottom);
+                    top = (y + detailsHeight + PartGap + CancelHeight + PaddingBottom) / 2f;
+                }
+                else if (trades)
                 {
                     exchange.Place(detailsBottom + PartGap, width);
                     size = new Vector2(width, detailsBottom + PartGap + PickerExchange.Height);

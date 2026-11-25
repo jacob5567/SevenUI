@@ -66,6 +66,15 @@ namespace SevenUI
         // The part of the content holding the buttons, which stays when the rest is hidden, and goes with no options.
         public virtual Transform ContentRoot => ButtonContainer;
 
+        // The game's title, which becomes the header: a child of the content in most panels.
+        public virtual Transform TitlePart => Juice.Find(PickerPanel.TitleName);
+
+        // Whether a child of the content, besides the content root, the title, the legend and Cancel, stays shown.
+        public virtual bool Keeps(Transform part) => false;
+
+        // How far Cancel sits from its usual place just under the panel's right edge (x right, y up).
+        public virtual Vector2 CancelShift => Vector2.zero;
+
         // The options when the panel has them and has made the buttons for them: some object that changes when the game
         // gives it new ones, how many there are, and the buttons.
         public abstract bool TryGetOptions(out object options, out int count, out ReadOnlyCollection<MPButton> elements);

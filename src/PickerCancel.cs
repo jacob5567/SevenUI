@@ -33,7 +33,8 @@ namespace SevenUI
             RectTransform juice = ui.Juice;
             RectTransform main = owner.MainPanel;
             Vector3 panelRight = juice.InverseTransformPoint(main.TransformPoint(new Vector3(main.rect.xMax, 0f, 0f)));
-            rect.anchoredPosition = new Vector2(panelRight.x - juice.rect.xMax, -LegendGap);
+            Vector2 shift = ui.Source.CancelShift;
+            rect.anchoredPosition = new Vector2(panelRight.x - juice.rect.xMax + shift.x, -LegendGap + shift.y);
         }
 
         // Something in the Drone Scrapper's prefab sets the button's width again after it is styled (it was seen
