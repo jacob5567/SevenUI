@@ -248,7 +248,7 @@ Why this order:
 - Whether it gets a strip like the scrappers' (ingredients on the left, the result on the right) is a question for the mock-up.
 - RecipeHelper's task to use SevenUI's look in its sidebars follows this one, in RecipeHelper's project.
 
-**Tests:** `pickers` and `audit`, then the full run. A new scenario opens the dialog from a spawned MealPrep (`AuditScenarios.RecipeHelper` shows how), checks its layout and shoots both looks, with `FlatPanels` off putting the game's look back.
+**Tests:** `pickers` and `audit`, then the full run. The new scenarios run on the Computational Exchange (`Stages.ComputationalExchange`) and open the dialog from the stage's own Wandering CHEF, not a spawned MealPrep (Jacob, 2026-11-24). They check its layout and shoot both looks, with `FlatPanels` off putting the game's look back.
 **Manual check:** crafting a real recipe with the mouse and with a gamepad, with RecipeHelper's sidebars beside it.
 
 **Release point:** a feature release, 1.11.0.
