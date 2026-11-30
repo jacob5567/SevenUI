@@ -30,7 +30,10 @@ namespace SevenUI
         private const int TitleLines = 1;
         // The narrowest a scrapper's panel is; the exchange strip widens it further to fit its widest option.
         private const float ScrapperMinWidth = 440f * PickerPanel.Canvas;
-        internal const int ItemColumns = 6;
+        // The small slots, ten to a row, which fill the scrapper's narrowest width; eight rows show before the grid
+        // scrolls, about the height the larger slots had.
+        internal const int ItemColumns = 10;
+        private const int ShownRows = 8;
         // ScrapperController.maxItemsToScrapAtATime as the class sets it, for a scrapper without one.
         private const int DefaultScrapCap = 10;
 
@@ -71,14 +74,18 @@ namespace SevenUI
 
         public override bool AlwaysGrid => true;
 
-        public override float MaxContentHeight => PickerPanel.MaxScrollHeight;
+        public override float MaxContentHeight => ShownRows * PickerPanel.SmallSlotSize + (ShownRows - 1) * PickerPanel.SmallSlotGap;
+
+        public override float GridSlotSize => PickerPanel.SmallSlotSize;
+
+        public override float GridSlotGap => PickerPanel.SmallSlotGap;
 
         public override float MinWidth => ScrapperMinWidth;
 
         public override bool Exchanges => true;
 
         // The item scrapper's game grid is one row of up to a dozen; it wraps at six, as the Drone Scrapper's mock-up.
-        public override int ColumnCap => itemPanel ? ItemColumns : 0;
+        public override int ColumnCap => ItemColumns;
 
         public override Transform ContentRoot => contentRoot;
 

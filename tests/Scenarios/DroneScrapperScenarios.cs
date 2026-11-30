@@ -285,8 +285,8 @@ namespace SevenUI.Tests
         {
             DroneScrapperPickerPanel game = (DroneScrapperPickerPanel)panel.Component;
             GridLayoutGroup grid = game.gridlayoutGroup;
-            Vector2 cell = new Vector2(PickerPanel.SlotSize, PickerPanel.SlotSize);
-            Vector2 spacing = new Vector2(PickerPanel.SlotGap, PickerPanel.SlotGap);
+            Vector2 cell = new Vector2(panel.Source.GridSlotSize, panel.Source.GridSlotSize);
+            Vector2 spacing = new Vector2(panel.Source.GridSlotGap, panel.Source.GridSlotGap);
             if (!Near(grid.cellSize, cell)) return $"the grid's cells are {grid.cellSize}, not the pickers' {cell}";
             if (!Near(grid.spacing, spacing)) return $"the grid's spacing is {grid.spacing}, not the pickers' {spacing}";
             for (int i = 0; i < panel.Buttons.Count; i++)
@@ -299,7 +299,7 @@ namespace SevenUI.Tests
                 {
                     RectTransform before = (RectTransform)panel.Buttons[i - 1].Button.transform;
                     float step = slot.localPosition.x - before.localPosition.x;
-                    float pitch = PickerPanel.SlotSize + PickerPanel.SlotGap;
+                    float pitch = panel.Source.GridSlotSize + panel.Source.GridSlotGap;
                     if (Mathf.Abs(step - pitch) > EdgeTolerance) return $"option {i} is {step:0.##} across from option {i - 1}, not the pickers' {pitch:0.##} (a {PickerPanel.SlotGap:0.##} gap)";
                 }
                 string inset = IconInset(i, slot, option.Icon);

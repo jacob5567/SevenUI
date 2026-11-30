@@ -41,7 +41,8 @@ namespace SevenUI.Tests
         private const int FewOptions = 3;
         private const int InventoryOptions = 12;
         // Enough of the item scrapper's options for more rows than its scroll view shows.
-        private const int ScrollingOptions = 40;
+        // More than the item scrapper's 80 slots (10 by 8) that show before it scrolls; its tier's items repeat.
+        private const int ScrollingOptions = 100;
         private const float ScrollTolerance = 0.02f;
         // LookingGlass's setting for full item descriptions in the HUD, which the descriptions follow.
         private const string LookingGlassGUID = "droppod.lookingglass";
@@ -466,12 +467,14 @@ namespace SevenUI.Tests
             {
                 count = countOverride;
             }
-            PickupPickerController.Option[] items = ItemCatalog.allItemDefs
+            List<PickupIndex> kinds = ItemCatalog.allItemDefs
                 .Where(item => item.tier == tier && !item.hidden && !item.ContainsTag(ItemTag.WorldUnique))
                 .Select(item => PickupCatalog.FindPickupIndex(item.itemIndex))
                 .Where(pickup => pickup != PickupIndex.none)
-                .Take(count)
-                .Select(pickup => new PickupPickerController.Option { pickup = new UniquePickup(pickup), available = true })
+                .ToList();
+            // A count past the tier's items repeats them, for a grid long enough to scroll.
+            PickupPickerController.Option[] items = kinds.Count == 0 ? new PickupPickerController.Option[0] : Enumerable.Range(0, countOverride > kinds.Count ? count : Mathf.Min(count, kinds.Count))
+                .Select(i => new PickupPickerController.Option { pickup = new UniquePickup(kinds[i % kinds.Count]), available = true })
                 .ToArray();
             if (items.Length == 0) throw h.Skip($"the game has no {tier} items");
 
@@ -809,7 +812,7 @@ namespace SevenUI.Tests
             GridLayoutGroup grid = panel.Panel.gridlayoutGroup;
             // The game's columns, or fewer where the mod caps them (the item scrapper's, at six).
             int cap = panel.Source.ColumnCap;
-            int wantColumns = cap > 0 ? Mathf.Min(panel.Panel.maxColumnCount, cap) : panel.Panel.maxColumnCount;
+            int wantColumns = cap > 0 ? Mathf.Min(panel.Source.MaxColumnCount, cap) : panel.Panel.maxColumnCount;
             if (grid.constraintCount != wantColumns)
                 return $"the grid's count is {grid.constraintCount}, not {wantColumns} (the game's {panel.Panel.maxColumnCount}, cap {cap})";
             float firstRow = ((RectTransform)panel.Buttons[0].Button.transform).anchoredPosition.y;

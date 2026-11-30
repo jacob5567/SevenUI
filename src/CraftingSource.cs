@@ -23,11 +23,11 @@ namespace SevenUI
         // The game's text for the dialog's purpose, shown at the header strip's right.
         private const string ContextToken = "MEALPREP_PANEL_CONTEXT";
         private const string NameToken = "MEALPREP_NAME";
-        // The items' slots are half the pickers' size, 40px 4px apart, so a long inventory shows at once (Jacob,
-        // 2026-11-29): 16 to a row, and 8 rows before the grid scrolls. The panel keeps the width of 16 columns
-        // however few items there are, so the cards above keep their size.
-        private const float ItemSlotSize = 40f * PickerPanel.Canvas;
-        private const float ItemSlotGap = 4f * PickerPanel.Canvas;
+        // The items' slots are the small ones (PickerPanel.SmallSlotSize), 16 to a row, and 8 rows show before the grid
+        // scrolls. The panel keeps the width of 16 columns however few items there are, so the cards above keep their
+        // size.
+        private const float ItemSlotSize = PickerPanel.SmallSlotSize;
+        private const float ItemSlotGap = PickerPanel.SmallSlotGap;
         internal const int Columns = 16;
         private const int ShownRows = 8;
 
