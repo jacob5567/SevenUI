@@ -757,10 +757,16 @@ namespace SevenUI.Tests
         // As the grid opens: the details show the first item, or one that is hovered. The game puts the pointer in the
         // middle of the screen as a menu opens, where a small grid has a slot (the 10th of 12, in rows of six), and
         // selects the first option while it takes a gamepad to be in use, so both can hover an option at once.
+        // The first item, or the hovered one. The runs' resting cursor sits at the screen's middle, which can fall on a
+        // small slot as the panel opens; the game hovers it, and the details keep the last item hovered. The details
+        // leave the first item only for a hovered one (PickerPanel.Update), so with none hovered now, the item they last
+        // moved to counts. The hover itself is checked by picker_command_white.
         private static bool DetailsShowResting(PickerPanel panel)
         {
             List<int> hovered = Enumerable.Range(0, panel.Buttons.Count).Where(i => panel.Buttons[i].Hovered).ToList();
-            return hovered.Count > 0 ? hovered.Any(i => DetailsShow(panel, i)) : DetailsShow(panel, 0);
+            if (hovered.Count > 0) return hovered.Any(i => DetailsShow(panel, i));
+            int shown = panel.DetailsIndex;
+            return DetailsShow(panel, 0) || shown > 0 && shown < panel.Buttons.Count && DetailsShow(panel, shown);
         }
 
         private static bool DetailsShow(PickerPanel panel, int index) =>
@@ -812,7 +818,7 @@ namespace SevenUI.Tests
             GridLayoutGroup grid = panel.Panel.gridlayoutGroup;
             // The game's columns, or fewer where the mod caps them (the item scrapper's, at six).
             int cap = panel.Source.ColumnCap;
-            int wantColumns = cap > 0 ? Mathf.Min(panel.Source.MaxColumnCount, cap) : panel.Panel.maxColumnCount;
+            int wantColumns = cap > 0 ? Mathf.Clamp(Mathf.Min(panel.Source.MaxColumnCount, cap), 1, Mathf.Max(1, panel.Buttons.Count)) : panel.Panel.maxColumnCount;
             if (grid.constraintCount != wantColumns)
                 return $"the grid's count is {grid.constraintCount}, not {wantColumns} (the game's {panel.Panel.maxColumnCount}, cap {cap})";
             float firstRow = ((RectTransform)panel.Buttons[0].Button.transform).anchoredPosition.y;
