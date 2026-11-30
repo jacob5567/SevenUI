@@ -827,9 +827,9 @@ namespace SevenUI.Tests
                 Vector2 low = rect.anchoredPosition - Vector2.Scale(rect.pivot, rect.rect.size);
                 if (low.y < -area.height - SizeTolerance)
                     return $"slot {i} reaches {-low.y:0.#} down, past the grid's {area.height:0.#}";
-                if (Mathf.Abs(rect.rect.width - PickerPanel.SlotSize) > SizeTolerance ||
-                    Mathf.Abs(rect.rect.height - PickerPanel.SlotSize) > SizeTolerance)
-                    return $"slot {i} is {rect.rect.size}, not {PickerPanel.SlotSize:0.#} square (grid cell {grid.cellSize}, " +
+                if (Mathf.Abs(rect.rect.width - panel.Source.GridSlotSize) > SizeTolerance ||
+                    Mathf.Abs(rect.rect.height - panel.Source.GridSlotSize) > SizeTolerance)
+                    return $"slot {i} is {rect.rect.size}, not {panel.Source.GridSlotSize:0.#} square (grid cell {grid.cellSize}, " +
                            $"{grid.constraint} {grid.constraintCount}, {panel.Columns} columns, grid on {grid.enabled}, panel {panel.MainPanel.rect.size})";
                 Image frame = panel.Buttons[i].Button.image;
                 if (frame && frame.sprite) return $"slot {i} still has the game's frame {frame.sprite.name}";

@@ -89,7 +89,7 @@ namespace SevenUI.Tests
             RectTransform viewport = scroll.viewport ? scroll.viewport : (RectTransform)scroll.transform;
             RectTransform content = scroll.content;
             if (!content) return "the scroll view has no content";
-            float columns = panel.Columns * PickerPanel.SlotSize + (panel.Columns - 1) * PickerPanel.SlotGap;
+            float columns = panel.Columns * panel.Source.GridSlotSize + (panel.Columns - 1) * panel.Source.GridSlotGap;
             if (viewport.rect.width + Tolerance < columns)
                 return $"the viewport is {viewport.rect.width:0.#} wide, narrower than the grid's {panel.Columns} columns ({columns:0.#})";
             bool scrolls = content.rect.height > viewport.rect.height + Tolerance;

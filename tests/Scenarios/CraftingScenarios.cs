@@ -31,7 +31,9 @@ namespace SevenUI.Tests
             RoR2Content.Items.Syringe, RoR2Content.Items.Bear, RoR2Content.Items.Hoof, RoR2Content.Items.Feather,
             RoR2Content.Items.Behemoth, RoR2Content.Items.Knurl,
         };
-        private const int ManyItems = 30;
+        // More kinds than the 128 slots (16 by 8) the grid shows before it scrolls.
+        private const int ManyItems = 140;
+        private static readonly ItemTier[] ManyTiers = { ItemTier.Tier1, ItemTier.Tier2, ItemTier.Tier3, ItemTier.Boss };
         // Where the game's parts sit in the prefab, which the game's look puts them back under.
         private static readonly (string Part, string Parent)[] GameParents =
         {
@@ -115,17 +117,20 @@ namespace SevenUI.Tests
         {
             Inventory inventory = Harness.LocalBody.master.inventory;
             List<ItemDef> given = new List<ItemDef>();
-            foreach (ItemDef item in ItemCatalog.allItemDefs.Where(item => item && item.tier == ItemTier.Tier1 && !item.hidden && item.canRemove))
+            foreach (ItemDef item in ItemCatalog.allItemDefs.Where(item => item && ManyTiers.Contains(item.tier) && !item.hidden && item.canRemove))
             {
                 if (given.Count >= ManyItems) break;
                 if (TestItems.ChangesOthers(item, TestItems.HeldBy(inventory, given))) continue;
                 given.Add(item);
             }
             Give(h, given.Select(item => (item, 1)));
+            h.Log($"gave {given.Count} kinds of item");
             PickerPanel panel = null;
             yield return Open(h, found => panel = found);
             yield return h.Until(() => Problem(panel) == null, () => Problem(panel));
             yield return h.Until(() => ExchangeChecks.Scrolling(panel) == null, () => ExchangeChecks.Scrolling(panel));
+            if (given.Count > CraftingSource.Columns * 8 && panel.Columns != CraftingSource.Columns)
+                throw h.Fail($"the grid has {panel.Columns} columns, not {CraftingSource.Columns}");
             Camera camera = panel.MainPanel.GetComponentInParent<Canvas>().worldCamera;
             Rect screen = CanvasLayoutChecks.ScreenOf(camera);
             Rect shown = CanvasLayoutChecks.OnScreen(camera, panel.MainPanel);
@@ -204,6 +209,11 @@ namespace SevenUI.Tests
             if (recipe.Slots.Count != 2) return $"{recipe.Slots.Count} slot cards, not 2";
             RectTransform main = panel.MainPanel;
             Rect mainRect = main.rect;
+            PickerSource source = panel.Source;
+            Vector2 cell = source.Grid.cellSize;
+            if (Mathf.Abs(cell.x - source.GridSlotSize) > Tolerance || Mathf.Abs(cell.y - source.GridSlotSize) > Tolerance)
+                return $"the grid's slots are {cell}, not {source.GridSlotSize:0.#} square";
+            if (Mathf.Abs(mainRect.width - source.MinWidth) > Tolerance) return $"the panel is {mainRect.width:0.#} wide, not the {source.MinWidth:0.#} of {CraftingSource.Columns} columns";
             if (panel.Title == null || panel.Title.text != Language.GetString("MEALPREP_NAME")) return $"the header reads \"{panel.Title?.text}\"";
             if (string.IsNullOrEmpty(recipe.ContextText.text)) return "the header has no line at its right";
             List<PickerRecipe.Card> cards = recipe.Slots.Append(recipe.Result).ToList();

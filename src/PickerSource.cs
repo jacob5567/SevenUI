@@ -53,6 +53,11 @@ namespace SevenUI
         // The most columns the grid shows, fewer than the game's (the item scrapper's one long row), or 0 for the game's.
         public virtual int ColumnCap => 0;
 
+        // A grid slot's size and the gap between slots: the pickers' own, or a panel's smaller ones.
+        public virtual float GridSlotSize => PickerPanel.SlotSize;
+
+        public virtual float GridSlotGap => PickerPanel.SlotGap;
+
         // The narrowest the panel is in grid mode.
         public virtual float MinWidth => PickerPanel.MinPanelWidth;
 

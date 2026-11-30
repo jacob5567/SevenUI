@@ -23,8 +23,13 @@ namespace SevenUI
         // The game's text for the dialog's purpose, shown at the header strip's right.
         private const string ContextToken = "MEALPREP_PANEL_CONTEXT";
         private const string NameToken = "MEALPREP_NAME";
-        // Three rows of items show at once; the cards above them take the rest of the room.
-        private const int ShownRows = 3;
+        // The items' slots are half the pickers' size, 40px 4px apart, so a long inventory shows at once (Jacob,
+        // 2026-11-29): 16 to a row, and 8 rows before the grid scrolls. The panel keeps the width of 16 columns
+        // however few items there are, so the cards above keep their size.
+        private const float ItemSlotSize = 40f * PickerPanel.Canvas;
+        private const float ItemSlotGap = 4f * PickerPanel.Canvas;
+        internal const int Columns = 16;
+        private const int ShownRows = 8;
 
         private readonly PickupPickerPanel panel;
         private readonly CraftingPanel crafting;
@@ -63,15 +68,22 @@ namespace SevenUI
 
         public override RectTransform ButtonContainer => panel.buttonContainer;
 
-        public override int MaxColumnCount => panel.maxColumnCount;
+        // The game's own count is for its smaller box; the grid's columns are the CHEF's (ColumnCap).
+        public override int MaxColumnCount => Mathf.Max(panel.maxColumnCount, Columns);
 
         public override bool AutomaticNavigation => panel.automaticButtonNavigation;
 
         public override bool AlwaysGrid => true;
 
-        public override int ColumnCap => ScrapperSource.ItemColumns;
+        public override int ColumnCap => Columns;
 
-        public override float MaxContentHeight => ShownRows * PickerPanel.SlotSize + (ShownRows - 1) * PickerPanel.SlotGap;
+        public override float GridSlotSize => ItemSlotSize;
+
+        public override float GridSlotGap => ItemSlotGap;
+
+        public override float MaxContentHeight => ShownRows * ItemSlotSize + (ShownRows - 1) * ItemSlotGap;
+
+        public override float MinWidth => Columns * ItemSlotSize + (Columns - 1) * ItemSlotGap + 2f * PickerPanel.PaddingX;
 
         public override Transform ContentRoot => scrollView ? scrollView : ButtonContainer;
 

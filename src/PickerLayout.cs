@@ -134,8 +134,10 @@ namespace SevenUI
             else
             {
                 int rows = (count + columns - 1) / columns;
-                float gridWidth = columns * SlotSize + (columns - 1) * SlotGap;
-                float gridHeight = rows * SlotSize + (rows - 1) * SlotGap;
+                float slotSize = source.GridSlotSize;
+                float slotGap = source.GridSlotGap;
+                float gridWidth = columns * slotSize + (columns - 1) * slotGap;
+                float gridHeight = rows * slotSize + (rows - 1) * slotGap;
                 // A scrapper's panel is as wide as its exchange strip needs for its widest option.
                 float width = Mathf.Max(Mathf.Max(source.MinWidth, gridWidth + 2f * PaddingX), exchange.NeededWidth());
                 float textWidth = width - 2f * PaddingX;
@@ -144,7 +146,7 @@ namespace SevenUI
                 {
                     TopLeft(title.rectTransform, PaddingX, (StripHeight - titleHeight) / 2f, textWidth, titleHeight);
                 }
-                grid.cellSize = new Vector2(SlotSize, SlotSize);
+                grid.cellSize = new Vector2(slotSize, slotSize);
                 float y = StripHeight + PartGap;
                 // The CHEF's recipe cards between the header and the grid, and the game's line for what the dialog does
                 // at the header's right.

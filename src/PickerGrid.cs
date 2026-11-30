@@ -45,7 +45,7 @@ namespace SevenUI
             KeepColumns();
             grid.padding = new RectOffset(0, 0, 0, 0);
             grid.childAlignment = TextAnchor.UpperLeft;
-            grid.spacing = owner.Cards ? new Vector2(CardGap, CardGap) : new Vector2(SlotGap, SlotGap);
+            grid.spacing = owner.Cards ? new Vector2(CardGap, CardGap) : new Vector2(ui.Source.GridSlotGap, ui.Source.GridSlotGap);
             RectTransform container = ui.Source.ButtonContainer;
             ui.Recorder.RecordRect(container);
             container.anchorMin = container.anchorMax = container.pivot = new Vector2(0f, 1f);
