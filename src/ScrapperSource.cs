@@ -30,8 +30,8 @@ namespace SevenUI
         private const int TitleLines = 1;
         // The narrowest a scrapper's panel is; the exchange strip widens it further to fit its widest option.
         private const float ScrapperMinWidth = 440f * PickerPanel.Canvas;
-        // The small slots, ten to a row, which fill the scrapper's narrowest width; eight rows show before the grid
-        // scrolls, about the height the larger slots had.
+        // The small slots, for both scrappers, ten to a row, which widen the panel past its narrowest; eight rows show
+        // before the grid scrolls.
         internal const int ItemColumns = 10;
         private const int ShownRows = 8;
         // ScrapperController.maxItemsToScrapAtATime as the class sets it, for a scrapper without one.
