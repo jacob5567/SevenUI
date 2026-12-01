@@ -141,6 +141,13 @@ namespace SevenUI
         // The equipment slot as drawn, the right end of the skill row, once fitted.
         public RectTransform EquipmentSlot => equipmentFit != null && equipmentFit.Alive ? equipmentFit.Display : null;
 
+        // Whether the game shows the key item slot (it hides the whole KeyItemIcon object otherwise), or false before
+        // it is fitted. Read by the SevenUI.Tests plugin.
+        internal bool KeyItemShown => keyItemSlot && keyItemFit != null && keyItemFit.Alive && keyItemSlot.gameObject.activeInHierarchy;
+
+        // The buttons beside the key item slot, shifted left while it shows. Read by the SevenUI.Tests plugin.
+        internal RectTransform ExtraButtons => extraButtons;
+
         // Every frame while applied, so the two slots follow the skills.
         public void Update()
         {
@@ -309,7 +316,9 @@ namespace SevenUI
             if (!slot.displayRoot || keyItemFit != null && keyItemFit.Alive) return;
             keyItemFit = Fit(slot.displayRoot, true, slot.extraDisplayHolder as RectTransform);
             if (keyItemFit == null) return;
-            // On the display, so it hides when the game hides the slot.
+            keyItemSlot = slot;
+            // On the display, which stays active: the game hides the whole KeyItemIcon object, and the divider with
+            // it as its descendant.
             if (!keyItemFit.Display.Find(SkillRow.DividerName))
             {
                 row.AddDivider(keyItemFit.Display, recorder);
@@ -325,11 +334,13 @@ namespace SevenUI
 
         // The inventory and sprint buttons sit a fixed distance left of the key item slot in the game's layout, which
         // places them by the slot's own width; while the slot shows, past its divider, they all move left by the
-        // divider's extra gap. The slot's display is placed against the skills, so it stays where it is.
+        // divider's extra gap. The game keeps the slot's display active and hides the whole KeyItemIcon object when
+        // there is no key item (ShouldDisplayKeyItemSlot), so that object's activeInHierarchy is what is read. The
+        // slot's display is placed against the skills, so it stays where it is.
         private void FollowKeyItem()
         {
-            if (!extraButtons || keyItemFit == null || !keyItemFit.Alive) return;
-            bool shown = keyItemFit.Display.gameObject.activeSelf;
+            if (!extraButtons || !keyItemSlot || keyItemFit == null || !keyItemFit.Alive) return;
+            bool shown = keyItemSlot.gameObject.activeInHierarchy;
             if (shown == buttonsMoved) return;
             buttonsMoved = shown;
             float shift = shown ? row.ScalerLength(SkillRow.DividedExtraGap) : 0f;
