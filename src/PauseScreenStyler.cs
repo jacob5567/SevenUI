@@ -74,6 +74,10 @@ namespace SevenUI
         private PauseScreenController attempted;
         private int attemptedCount;
         private int shownActive = -1;
+        // The menu's "NEW" markers (the Logbook button's, with unseen entries). The game makes each marker's text on the
+        // frame after its button wakes, after the font swap, so the swap runs again whenever their number changes.
+        private ViewableTag[] viewableTags = System.Array.Empty<ViewableTag>();
+        private int shownTags;
 
         private sealed class Entry
         {
@@ -141,6 +145,8 @@ namespace SevenUI
         private void ForgetMenu()
         {
             fonts = null;
+            viewableTags = System.Array.Empty<ViewableTag>();
+            shownTags = 0;
             buttons.Clear();
             styled = null;
             options = null;
@@ -156,8 +162,8 @@ namespace SevenUI
             shownActive = -1;
         }
 
-        // Every frame while the panels are on: a list read while no menu is open; with one, a hover and an
-        // availability read per button, an active count, and building and comparing the run line.
+        // Every frame while the panels are on: a list read while no menu is open; with one, a "NEW" marker count, a
+        // hover and an availability read per button, an active count, and building and comparing the run line.
         public void Update()
         {
             bool barlowFont = SevenUIPlugin.Settings.BarlowFont.Value;
@@ -188,6 +194,15 @@ namespace SevenUI
                 }
             }
             if (!styled || !options) return;
+            if (fonts != null)
+            {
+                int tags = CountTags();
+                if (tags != shownTags)
+                {
+                    shownTags = tags;
+                    fonts.Apply();
+                }
+            }
             int active = CountActive();
             if (active != shownActive)
             {
@@ -256,7 +271,19 @@ namespace SevenUI
                 fonts = new HudFontSwapper(hud, menu.transform);
                 // Not undone with the panels while BarlowFont is on: the menu keeps Barlow, as it always has.
                 fonts.Apply();
+                viewableTags = options.GetComponentsInChildren<ViewableTag>(true);
             }
+        }
+
+        // How many of the menu's "NEW" markers are showing (tagInstance is the marker the game made).
+        private int CountTags()
+        {
+            int count = 0;
+            foreach (ViewableTag tag in viewableTags)
+            {
+                if (tag && tag.tagInstance) count++;
+            }
+            return count;
         }
 
         private Entry StyleButton(HGButton button)
