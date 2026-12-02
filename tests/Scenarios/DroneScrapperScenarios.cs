@@ -22,7 +22,6 @@ namespace SevenUI.Tests
     internal static class DroneScrapperScenarios
     {
         private const string PanelKey = "RoR2/DLC3/DroneScrapper/DroneScrapperPickerPanel.prefab";
-        private const string Interactable = "iscDroneScrapper";
         private const string SevenUIPrefix = "SevenUI";
         private const float OpenTimeout = 5f;
         private const float SettleSeconds = 0.6f;
@@ -111,7 +110,7 @@ namespace SevenUI.Tests
             }
             DroneScrapperPickerController picker = null;
             yield return PickerScenarios.GoHome(h);
-            yield return h.Spawned<DroneScrapperPickerController>($"{Commands.SpawnInteractable} {Interactable}", made => picker = made);
+            picker = h.SpawnPrefab<DroneScrapperPickerController>(DroneScrapping.Prefab);
             h.OnCleanup(() =>
             {
                 if (picker)
