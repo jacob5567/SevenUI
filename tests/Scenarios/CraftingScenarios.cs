@@ -224,6 +224,8 @@ namespace SevenUI.Tests
                 return $"the panel is {mainRect.size}, not the game's window, {CraftingSource.WindowSize:0.#} square";
             if (panel.Buttons.Count > CraftingSource.Columns && panel.Columns != CraftingSource.Columns)
                 return $"the grid has {panel.Columns} columns, not the {CraftingSource.Columns} that fit the window";
+            string place = PickerScenarios.ScrollGridPlace(panel);
+            if (place != null) return place;
             if (panel.Title == null || panel.Title.text != Language.GetString("MEALPREP_NAME")) return $"the header reads \"{panel.Title?.text}\"";
             if (string.IsNullOrEmpty(recipe.ContextText.text)) return "the header has no line at its right";
             List<PickerRecipe.Card> cards = recipe.Slots.Append(recipe.Result).ToList();

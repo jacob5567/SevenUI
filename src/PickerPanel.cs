@@ -51,10 +51,13 @@ namespace SevenUI
         // canvas's 40px slots were too small to tell the items apart in game.
         public const float SlotSize = 80f * Canvas;
         internal const float SlotGap = 6f * Canvas;
-        // The scrappers' and the CHEF's smaller slots, three quarters of the size (Jacob, 2026-12-01; half was too
-        // small), so a long inventory shows at once.
-        internal const float SmallSlotSize = 60f * Canvas;
-        internal const float SmallSlotGap = 4.5f * Canvas;
+        // The scrappers' and the CHEF's smaller slots, four fifths of the size (Jacob, 2026-12-01; half, then three
+        // quarters, were too small), so a long inventory shows at once.
+        internal const float SmallSlotSize = 64f * Canvas;
+        internal const float SmallSlotGap = 4f * Canvas;
+        // Around a scrolling grid's slots, inside its scroll view, so the hover outline of a slot at the edge isn't cut
+        // off by the view's mask. In the panel's units, as the grid's padding takes whole numbers.
+        internal const int ScrollGridPadding = 4;
         internal const float MinPanelWidth = 300f * Canvas;
         internal const float StripHeight = 32f * Canvas;
         internal const float PaddingX = 14f * Canvas;

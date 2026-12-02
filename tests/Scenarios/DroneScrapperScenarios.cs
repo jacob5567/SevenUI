@@ -288,6 +288,8 @@ namespace SevenUI.Tests
             Vector2 spacing = new Vector2(panel.Source.GridSlotGap, panel.Source.GridSlotGap);
             if (!Near(grid.cellSize, cell)) return $"the grid's cells are {grid.cellSize}, not the pickers' {cell}";
             if (!Near(grid.spacing, spacing)) return $"the grid's spacing is {grid.spacing}, not the pickers' {spacing}";
+            string place = PickerScenarios.ScrollGridPlace(panel);
+            if (place != null) return place;
             for (int i = 0; i < panel.Buttons.Count; i++)
             {
                 PickerButton option = panel.Buttons[i];

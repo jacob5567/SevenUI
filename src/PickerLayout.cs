@@ -146,8 +146,12 @@ namespace SevenUI
                 int rows = (count + columns - 1) / columns;
                 float slotSize = source.GridSlotSize;
                 float slotGap = source.GridSlotGap;
-                float gridWidth = columns * slotSize + (columns - 1) * slotGap;
-                float gridHeight = rows * slotSize + (rows - 1) * slotGap;
+                float gridPadding = source.GridPadding;
+                // A capped grid is as wide as its full rows, so a short row starts at the left of the others, and sits
+                // centered in the panel.
+                int fullColumns = source.ColumnCap > 0 ? Mathf.Max(columns, Mathf.Min(source.MaxColumnCount, source.ColumnCap)) : columns;
+                float gridWidth = fullColumns * slotSize + (fullColumns - 1) * slotGap + 2f * gridPadding;
+                float gridHeight = rows * slotSize + (rows - 1) * slotGap + 2f * gridPadding;
                 // A scrapper's panel is as wide as its exchange strip needs for its widest option.
                 float width = Mathf.Max(Mathf.Max(source.MinWidth, gridWidth + 2f * PaddingX), exchange.NeededWidth());
                 float textWidth = width - 2f * PaddingX;
@@ -170,7 +174,7 @@ namespace SevenUI
                 }
                 // A scroll view shows no more than so many rows; the rest scrolls.
                 float shownHeight = Mathf.Min(gridHeight, source.MaxContentHeight);
-                source.PlaceContent(PaddingX, y, gridWidth, shownHeight, gridHeight);
+                source.PlaceContent((width - gridWidth) / 2f, y, gridWidth, shownHeight, gridHeight);
                 y += shownHeight + PartGap;
                 TopLeft(slots.Divider, PaddingX, y, textWidth, HudUnits.DividerHeight);
                 y += HudUnits.DividerHeight + DetailsGap;

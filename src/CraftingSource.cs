@@ -31,9 +31,10 @@ namespace SevenUI
         // many rows as fit between the cards and the details, which keep room for a long description with stats.
         private const float ItemSlotSize = PickerPanel.SmallSlotSize;
         private const float ItemSlotGap = PickerPanel.SmallSlotGap;
-        private const float DetailsRoom = 180f * PickerPanel.Canvas;
-        internal static readonly int Columns = Fit(WindowSize - 2f * PickerPanel.PaddingX);
-        internal static readonly int ShownRows = Fit(WindowSize - PickerPanel.StripHeight - PickerRecipe.CardHeight - 3f * PickerPanel.PartGap
+        private const float DetailsRoom = 150f * PickerPanel.Canvas;
+        private const float Padding = PickerPanel.ScrollGridPadding;
+        internal static readonly int Columns = Fit(WindowSize - 2f * PickerPanel.PaddingX - 2f * Padding);
+        internal static readonly int ShownRows = Fit(-2f * Padding + WindowSize - PickerPanel.StripHeight - PickerRecipe.CardHeight - 3f * PickerPanel.PartGap
             - HudUnits.DividerHeight - PickerPanel.DetailsGap - DetailsRoom - PickerPanel.PartGap - PickerPanel.CancelHeight - PickerPanel.PaddingBottom);
 
         // How many slots fit in this length.
@@ -89,7 +90,9 @@ namespace SevenUI
 
         public override float GridSlotGap => ItemSlotGap;
 
-        public override float MaxContentHeight => ShownRows * ItemSlotSize + (ShownRows - 1) * ItemSlotGap;
+        public override float MaxContentHeight => ShownRows * ItemSlotSize + (ShownRows - 1) * ItemSlotGap + 2f * Padding;
+
+        public override int GridPadding => PickerPanel.ScrollGridPadding;
 
         public override float MinWidth => WindowSize;
 

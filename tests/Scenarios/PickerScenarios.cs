@@ -847,6 +847,8 @@ namespace SevenUI.Tests
                 if (!frame || frame.color != Palette.ItemSlot || tint != Color.white)
                     return $"slot {i}'s face is {(frame ? frame.color.ToString() : "missing")} tinted {tint}, not {Palette.ItemSlot} untinted";
             }
+            string centered = ScrollGridPlace(panel);
+            if (centered != null) return centered;
             return OnScreen(panel);
         }
 
@@ -1318,6 +1320,38 @@ namespace SevenUI.Tests
         }
 
         // No part of the empty look is under the panel: no message, and the grid is the game's.
+        // Null when a scrolling grid (the scrappers', the CHEF's) sits centered in its panel, with its padding inside the
+        // scroll view on every side, so a slot's hover outline at the edge shows whole, and its first slot at the top
+        // left of that padding: a short row starts where the full rows do.
+        internal static string ScrollGridPlace(PickerPanel panel)
+        {
+            int pad = panel.Source.GridPadding;
+            if (pad <= 0 || panel.Buttons.Count == 0) return null;
+            RectTransform main = panel.MainPanel;
+            RectTransform view = (RectTransform)panel.Source.ButtonContainer.parent;
+            Rect viewRect = RectIn(main, view);
+            if (Mathf.Abs(viewRect.center.x - main.rect.center.x) > SizeTolerance)
+                return $"the grid {viewRect} isn't centered in the panel {main.rect}";
+            Rect first = RectIn(main, (RectTransform)panel.Buttons[0].Button.transform);
+            Rect container = RectIn(main, panel.Source.ButtonContainer);
+            if (Mathf.Abs(first.xMin - container.xMin - pad) > SizeTolerance || Mathf.Abs(container.yMax - first.yMax - pad) > SizeTolerance)
+                return $"the first slot {first} isn't {pad} inside the grid's top left {container}";
+            int full = Mathf.Max(panel.Columns, Mathf.Min(panel.Source.MaxColumnCount, panel.Source.ColumnCap));
+            float wantWidth = full * panel.Source.GridSlotSize + (full - 1) * panel.Source.GridSlotGap + 2f * pad;
+            if (Mathf.Abs(viewRect.width - wantWidth) > SizeTolerance)
+                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of {full} full columns and its padding";
+            return null;
+        }
+
+        private static Rect RectIn(RectTransform root, RectTransform rect)
+        {
+            Vector3[] corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector3 min = root.InverseTransformPoint(corners[0]);
+            Vector3 max = root.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private static string NoEmptyMessage(PickupPickerPanel panel)
         {
             Transform message = panel.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == PickerPanel.EmptyMessageName);

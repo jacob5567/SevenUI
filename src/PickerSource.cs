@@ -62,6 +62,9 @@ namespace SevenUI
         // content; the panel is then centered on the screen.
         public virtual Vector2 FixedSize => Vector2.zero;
 
+        // The space around the grid's slots, inside its container, in the panel's units.
+        public virtual int GridPadding => 0;
+
         // The narrowest the panel is in grid mode.
         public virtual float MinWidth => PickerPanel.MinPanelWidth;
 

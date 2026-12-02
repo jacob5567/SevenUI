@@ -74,7 +74,10 @@ namespace SevenUI
 
         public override bool AlwaysGrid => true;
 
-        public override float MaxContentHeight => ShownRows * PickerPanel.SmallSlotSize + (ShownRows - 1) * PickerPanel.SmallSlotGap;
+        public override float MaxContentHeight => ShownRows * PickerPanel.SmallSlotSize + (ShownRows - 1) * PickerPanel.SmallSlotGap
+            + 2f * PickerPanel.ScrollGridPadding;
+
+        public override int GridPadding => PickerPanel.ScrollGridPadding;
 
         public override float GridSlotSize => PickerPanel.SmallSlotSize;
 
