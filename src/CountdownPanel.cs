@@ -187,8 +187,12 @@ namespace SevenUI
             if (doom && DoomTotal != null && DoomTotal.GetValue(doom) is float doomTotal) return doomTotal;
             EscapeSequenceController escape = Object.FindObjectOfType<EscapeSequenceController>();
             if (escape) return escape.countdownDuration;
-            // The trials' share of the run: what the game scales the countdown's sound by.
-            return trial ? DLC4TrialSelector.totalAllotedSecondsForTrials : 0f;
+            if (!trial) return 0f;
+            // The trials' time left, which starts at the allotted total and grows by 10 s for each later trial, so it can
+            // exceed the constant. Synced, so a client reads it too. Read once, as the panel is made.
+            DLC4TrialSelector selector = DLC4ProgressionController.instance ? DLC4ProgressionController.instance.trialSelector : null;
+            float allotted = DLC4TrialSelector.totalAllotedSecondsForTrials;
+            return selector ? Mathf.Max(selector._trialTimerLeft, allotted) : allotted;
         }
 
         // Every frame: two compares when nothing changed. The trial's timer sets the colors and font size of its own
