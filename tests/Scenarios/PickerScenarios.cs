@@ -41,7 +41,8 @@ namespace SevenUI.Tests
         private const int FewOptions = 3;
         private const int InventoryOptions = 12;
         // Enough of the item scrapper's options for more rows than its scroll view shows.
-        private const int ScrollingOptions = 40;
+        // More than the item scrapper's 80 slots (10 by 8) that show before it scrolls; its tier's items repeat.
+        private const int ScrollingOptions = 100;
         private const float ScrollTolerance = 0.02f;
         // LookingGlass's setting for full item descriptions in the HUD, which the descriptions follow.
         private const string LookingGlassGUID = "droppod.lookingglass";
@@ -466,12 +467,14 @@ namespace SevenUI.Tests
             {
                 count = countOverride;
             }
-            PickupPickerController.Option[] items = ItemCatalog.allItemDefs
+            List<PickupIndex> kinds = ItemCatalog.allItemDefs
                 .Where(item => item.tier == tier && !item.hidden && !item.ContainsTag(ItemTag.WorldUnique))
                 .Select(item => PickupCatalog.FindPickupIndex(item.itemIndex))
                 .Where(pickup => pickup != PickupIndex.none)
-                .Take(count)
-                .Select(pickup => new PickupPickerController.Option { pickup = new UniquePickup(pickup), available = true })
+                .ToList();
+            // A count past the tier's items repeats them, for a grid long enough to scroll.
+            PickupPickerController.Option[] items = kinds.Count == 0 ? new PickupPickerController.Option[0] : Enumerable.Range(0, countOverride > kinds.Count ? count : Mathf.Min(count, kinds.Count))
+                .Select(i => new PickupPickerController.Option { pickup = new UniquePickup(kinds[i % kinds.Count]), available = true })
                 .ToArray();
             if (items.Length == 0) throw h.Skip($"the game has no {tier} items");
 
@@ -619,7 +622,7 @@ namespace SevenUI.Tests
             Transform juice = panel.Source.Juice;
             string art = string.Join(", ", juice.Cast<Transform>()
                 .Where(child => child.gameObject.activeSelf && child != panel.Source.ContentRoot && !child.name.StartsWith(SevenUIPrefix) &&
-                                !KeptParts.Contains(child.name))
+                                !KeptParts.Contains(child.name) && !panel.Source.Keeps(child) && child != panel.Title?.transform)
                 .Select(child => child.name));
             return art.Length > 0 ? $"the game's art is showing again: {art}" : null;
         }
@@ -754,10 +757,16 @@ namespace SevenUI.Tests
         // As the grid opens: the details show the first item, or one that is hovered. The game puts the pointer in the
         // middle of the screen as a menu opens, where a small grid has a slot (the 10th of 12, in rows of six), and
         // selects the first option while it takes a gamepad to be in use, so both can hover an option at once.
+        // The first item, or the hovered one. The runs' resting cursor sits at the screen's middle, which can fall on a
+        // small slot as the panel opens; the game hovers it, and the details keep the last item hovered. The details
+        // leave the first item only for a hovered one (PickerPanel.Update), so with none hovered now, the item they last
+        // moved to counts. The hover itself is checked by picker_command_white.
         private static bool DetailsShowResting(PickerPanel panel)
         {
             List<int> hovered = Enumerable.Range(0, panel.Buttons.Count).Where(i => panel.Buttons[i].Hovered).ToList();
-            return hovered.Count > 0 ? hovered.Any(i => DetailsShow(panel, i)) : DetailsShow(panel, 0);
+            if (hovered.Count > 0) return hovered.Any(i => DetailsShow(panel, i));
+            int shown = panel.DetailsIndex;
+            return DetailsShow(panel, 0) || shown > 0 && shown < panel.Buttons.Count && DetailsShow(panel, shown);
         }
 
         private static bool DetailsShow(PickerPanel panel, int index) =>
@@ -809,7 +818,7 @@ namespace SevenUI.Tests
             GridLayoutGroup grid = panel.Panel.gridlayoutGroup;
             // The game's columns, or fewer where the mod caps them (the item scrapper's, at six).
             int cap = panel.Source.ColumnCap;
-            int wantColumns = cap > 0 ? Mathf.Min(panel.Panel.maxColumnCount, cap) : panel.Panel.maxColumnCount;
+            int wantColumns = cap > 0 ? Mathf.Clamp(Mathf.Min(panel.Source.MaxColumnCount, cap), 1, Mathf.Max(1, panel.Buttons.Count)) : panel.Panel.maxColumnCount;
             if (grid.constraintCount != wantColumns)
                 return $"the grid's count is {grid.constraintCount}, not {wantColumns} (the game's {panel.Panel.maxColumnCount}, cap {cap})";
             float firstRow = ((RectTransform)panel.Buttons[0].Button.transform).anchoredPosition.y;
@@ -827,9 +836,9 @@ namespace SevenUI.Tests
                 Vector2 low = rect.anchoredPosition - Vector2.Scale(rect.pivot, rect.rect.size);
                 if (low.y < -area.height - SizeTolerance)
                     return $"slot {i} reaches {-low.y:0.#} down, past the grid's {area.height:0.#}";
-                if (Mathf.Abs(rect.rect.width - PickerPanel.SlotSize) > SizeTolerance ||
-                    Mathf.Abs(rect.rect.height - PickerPanel.SlotSize) > SizeTolerance)
-                    return $"slot {i} is {rect.rect.size}, not {PickerPanel.SlotSize:0.#} square (grid cell {grid.cellSize}, " +
+                if (Mathf.Abs(rect.rect.width - panel.Source.GridSlotSize) > SizeTolerance ||
+                    Mathf.Abs(rect.rect.height - panel.Source.GridSlotSize) > SizeTolerance)
+                    return $"slot {i} is {rect.rect.size}, not {panel.Source.GridSlotSize:0.#} square (grid cell {grid.cellSize}, " +
                            $"{grid.constraint} {grid.constraintCount}, {panel.Columns} columns, grid on {grid.enabled}, panel {panel.MainPanel.rect.size})";
                 Image frame = panel.Buttons[i].Button.image;
                 if (frame && frame.sprite) return $"slot {i} still has the game's frame {frame.sprite.name}";
@@ -838,6 +847,8 @@ namespace SevenUI.Tests
                 if (!frame || frame.color != Palette.ItemSlot || tint != Color.white)
                     return $"slot {i}'s face is {(frame ? frame.color.ToString() : "missing")} tinted {tint}, not {Palette.ItemSlot} untinted";
             }
+            string centered = ScrollGridPlace(panel);
+            if (centered != null) return centered;
             return OnScreen(panel);
         }
 
@@ -1309,6 +1320,38 @@ namespace SevenUI.Tests
         }
 
         // No part of the empty look is under the panel: no message, and the grid is the game's.
+        // Null when a scrolling grid (the scrappers', the CHEF's) sits centered in its panel, with its padding inside the
+        // scroll view on every side, so a slot's hover outline at the edge shows whole, and its first slot at the top
+        // left of that padding: a short row starts where the full rows do.
+        internal static string ScrollGridPlace(PickerPanel panel)
+        {
+            int pad = panel.Source.GridPadding;
+            if (pad <= 0 || panel.Buttons.Count == 0) return null;
+            RectTransform main = panel.MainPanel;
+            RectTransform view = (RectTransform)panel.Source.ButtonContainer.parent;
+            Rect viewRect = RectIn(main, view);
+            if (Mathf.Abs(viewRect.center.x - main.rect.center.x) > SizeTolerance)
+                return $"the grid {viewRect} isn't centered in the panel {main.rect}";
+            Rect first = RectIn(main, (RectTransform)panel.Buttons[0].Button.transform);
+            Rect container = RectIn(main, panel.Source.ButtonContainer);
+            if (Mathf.Abs(first.xMin - container.xMin - pad) > SizeTolerance || Mathf.Abs(container.yMax - first.yMax - pad) > SizeTolerance)
+                return $"the first slot {first} isn't {pad} inside the grid's top left {container}";
+            int full = Mathf.Max(panel.Columns, Mathf.Min(panel.Source.MaxColumnCount, panel.Source.ColumnCap));
+            float wantWidth = full * panel.Source.GridSlotSize + (full - 1) * panel.Source.GridSlotGap + 2f * pad;
+            if (Mathf.Abs(viewRect.width - wantWidth) > SizeTolerance)
+                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of {full} full columns and its padding";
+            return null;
+        }
+
+        private static Rect RectIn(RectTransform root, RectTransform rect)
+        {
+            Vector3[] corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            Vector3 min = root.InverseTransformPoint(corners[0]);
+            Vector3 max = root.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         private static string NoEmptyMessage(PickupPickerPanel panel)
         {
             Transform message = panel.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == PickerPanel.EmptyMessageName);

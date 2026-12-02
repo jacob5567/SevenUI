@@ -23,28 +23,17 @@ namespace SevenUI
         private const string DetailsPath = "ScrapperDetailsVertical";
         private const string InspectName = "InspectPanel";
         private const string AreaPath = "InspectPanelArea";
-        private static readonly string[] ScrollbarNames = { "Scrollbar Vertical", "Scrollbar Horizontal" };
-        // The vertical bar's width, in the grid's right padding.
-        private const float ScrollbarWidth = 6f * PickerPanel.Canvas;
-        private const string ScrollHandlePath = "Sliding Area/Handle";
         // The item scrapper's panel, by its prefab's name.
         private const string ItemScrapperName = "ScrapperPickerPanel";
-        // The game's hover and selection art on each button: its outlines, and the Drone Scrapper's yellow square and
-        // flash (HGButton.hoverHighlightGameObject, turned on every frame while hovered).
-        private const string HoverHighlightName = "HoverHighlight";
-        internal static readonly string[] SelectionParts =
-        {
-            PickerPanel.BaseOutlineName, PickerPanel.HoverOutlineName, HoverHighlightName,
-            HoverHighlightName + "/ButtonFlashPanel", HoverHighlightName + "/Highlight",
-        };
-        // The item scrapper's own count of the stack on each button, which the slot's count already shows.
-        internal const string QuantityName = "Quantity";
         // The title is the scrapper's name and, on a second smaller line, "Turn anything into recyclable scrap!", in one
         // text; the header strip shows the first line.
         private const int TitleLines = 1;
         // The narrowest a scrapper's panel is; the exchange strip widens it further to fit its widest option.
         private const float ScrapperMinWidth = 440f * PickerPanel.Canvas;
-        internal const int ItemColumns = 6;
+        // The small slots, for both scrappers, ten to a row, which widen the panel past its narrowest; eight rows show
+        // before the grid scrolls.
+        internal const int ItemColumns = 10;
+        private const int ShownRows = 8;
         // ScrapperController.maxItemsToScrapAtATime as the class sets it, for a scrapper without one.
         private const int DefaultScrapCap = 10;
 
@@ -53,9 +42,8 @@ namespace SevenUI
         private readonly DroneScrapperPickerPanel dronePanel;
         private readonly Transform contentRoot;
         private readonly RectTransform inspect;
+        private readonly PickerScroll scroll = new PickerScroll();
         private StyleRecorder recorder;
-        private RectTransform verticalBar;
-        private bool placed;
 
         private ScrapperSource(Component panel, RectTransform mainPanel, RectTransform juice, Transform contentRoot)
         {
@@ -86,14 +74,21 @@ namespace SevenUI
 
         public override bool AlwaysGrid => true;
 
-        public override float MaxContentHeight => PickerPanel.MaxScrollHeight;
+        public override float MaxContentHeight => ShownRows * PickerPanel.SmallSlotSize + (ShownRows - 1) * PickerPanel.SmallSlotGap
+            + 2f * PickerPanel.ScrollGridPadding;
+
+        public override int GridPadding => PickerPanel.ScrollGridPadding;
+
+        public override float GridSlotSize => PickerPanel.SmallSlotSize;
+
+        public override float GridSlotGap => PickerPanel.SmallSlotGap;
 
         public override float MinWidth => ScrapperMinWidth;
 
         public override bool Exchanges => true;
 
         // The item scrapper's game grid is one row of up to a dozen; it wraps at six, as the Drone Scrapper's mock-up.
-        public override int ColumnCap => itemPanel ? ItemColumns : 0;
+        public override int ColumnCap => ItemColumns;
 
         public override Transform ContentRoot => contentRoot;
 
@@ -232,7 +227,7 @@ namespace SevenUI
             Transform cancel = Juice.Find(PickerPanel.CancelName);
             recorder.Disable(cancel ? cancel.GetComponent<ContentSizeFitter>() : null);
             StyleTitle();
-            StyleScrollbars(scrollView);
+            scroll.StyleScrollbars(recorder, scrollView);
             HideInspect();
             if (SevenUIPlugin.Settings.DebugLogging.Value)
             {
@@ -275,59 +270,6 @@ namespace SevenUI
             title.maxVisibleLines = TitleLines;
         }
 
-        // The scroll bars, shown only when the options run past the scroll view, as a flat handle without a track. The
-        // grid scrolls only up and down. The game's scroll view narrows its viewport to make room for the vertical bar
-        // (ScrollbarVisibility.AutoHideAndExpandViewport), which cut off the last column and brought up the horizontal
-        // bar; the bar sits in the grid's right padding instead, and the viewport keeps the grid's width.
-        private void StyleScrollbars(Transform scrollView)
-        {
-            if (!scrollView) return;
-            ScrollRect scroll = scrollView.GetComponent<ScrollRect>();
-            if (scroll)
-            {
-                bool horizontal = scroll.horizontal;
-                Scrollbar horizontalBar = scroll.horizontalScrollbar;
-                ScrollRect.ScrollbarVisibility verticalVisibility = scroll.verticalScrollbarVisibility;
-                recorder.OnRestore(() =>
-                {
-                    if (scroll)
-                    {
-                        scroll.horizontal = horizontal;
-                        scroll.horizontalScrollbar = horizontalBar;
-                        scroll.verticalScrollbarVisibility = verticalVisibility;
-                    }
-                });
-                scroll.horizontal = false;
-                scroll.horizontalScrollbar = null;
-                if (horizontalBar)
-                {
-                    recorder.SetActive(horizontalBar.gameObject, false);
-                }
-                if (verticalVisibility == ScrollRect.ScrollbarVisibility.AutoHideAndExpandViewport)
-                {
-                    scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-                }
-                verticalBar = scroll.verticalScrollbar ? (RectTransform)scroll.verticalScrollbar.transform : null;
-                if (verticalBar)
-                {
-                    recorder.RecordRect(verticalBar);
-                }
-            }
-            foreach (string name in ScrollbarNames)
-            {
-                Transform bar = scrollView.Find(name);
-                if (!bar) continue;
-                recorder.Disable(bar.GetComponent<Image>());
-                Transform handle = bar.Find(ScrollHandlePath);
-                Image image = handle ? handle.GetComponent<Image>() : null;
-                if (!image) continue;
-                recorder.Record(image);
-                image.sprite = null;
-                image.type = Image.Type.Simple;
-                image.color = Palette.Divider;
-            }
-        }
-
         // The game's inspect panel (the hovered option's icon, the scrap it gives, and the game's name and description)
         // goes: the details and the exchange strip say it. The game keeps filling it in as options are hovered, which is
         // left alone; it is only kept from drawing. Put back with the game's look.
@@ -354,98 +296,9 @@ namespace SevenUI
             }
         }
 
-        public override void PlaceContent(float x, float y, float width, float height, float contentHeight)
-        {
-            RectTransform viewport = (RectTransform)ButtonContainer.parent;
-            RectTransform scrollView = (RectTransform)viewport.parent;
-            // The scroll view shows the area; the buttons' container, as tall as the buttons, scrolls in it.
-            if (scrollView != contentRoot)
-            {
-                TopLeft(scrollView, x, y, width, height);
-                PickerPanel.Stretch(viewport);
-                viewport.pivot = new Vector2(0f, 1f);
-                if (verticalBar)
-                {
-                    // Just outside the scroll view's right edge, centered in the padding, as tall as the scroll view.
-                    verticalBar.anchorMin = new Vector2(1f, 0f);
-                    verticalBar.anchorMax = Vector2.one;
-                    verticalBar.pivot = new Vector2(0f, 0.5f);
-                    verticalBar.sizeDelta = new Vector2(ScrollbarWidth, 0f);
-                    verticalBar.anchoredPosition = new Vector2((PickerPanel.PaddingX - ScrollbarWidth) / 2f, 0f);
-                }
-            }
-            else
-            {
-                TopLeft(viewport, x, y, width, height);
-            }
-            // The grid starts at its top. After that the scroll view owns how far down it is: the panel is laid out again
-            // as options are hovered, and putting it back at the top each time undid every scroll.
-            if (!placed)
-            {
-                placed = true;
-                ButtonContainer.anchoredPosition = Vector2.zero;
-            }
-            else
-            {
-                ButtonContainer.anchoredPosition = new Vector2(0f, ButtonContainer.anchoredPosition.y);
-            }
-            ButtonContainer.sizeDelta = new Vector2(width, Mathf.Max(height, contentHeight));
-        }
+        public override void PlaceContent(float x, float y, float width, float height, float contentHeight) =>
+            scroll.Place(ButtonContainer, contentRoot, x, y, width, height, contentHeight);
 
-        // The game's outlines, yellow square and flash on the hovered and selected button give way to the mod's outline,
-        // and the item scrapper's own stack count to the slot's. The icon and the Drone Scrapper's "carrying items" mark
-        // on it (Icon/ItemIndicator) stay. The buttons swap their face's sprite for the game's framed square while hovered
-        // or selected (Selectable.Transition.SpriteSwap), which would cover the flat slot; with no transition the face
-        // keeps its flat color. Put back, the transition shows the button's state again.
-        public override void HideSelection(MPButton button)
-        {
-            Selectable.Transition transition = button.transition;
-            recorder.OnRestore(() =>
-            {
-                if (button)
-                {
-                    button.transition = transition;
-                }
-            });
-            button.transition = Selectable.Transition.None;
-            if (button.image)
-            {
-                button.image.overrideSprite = null;
-            }
-            HGButton hg = button as HGButton;
-            if (hg)
-            {
-                Image onHover = hg.imageOnHover;
-                bool showOnHover = hg.showImageOnHover;
-                GameObject highlight = hg.hoverHighlightGameObject;
-                recorder.OnRestore(() =>
-                {
-                    if (hg)
-                    {
-                        hg.imageOnHover = onHover;
-                        hg.showImageOnHover = showOnHover;
-                        hg.hoverHighlightGameObject = highlight;
-                    }
-                });
-                hg.imageOnHover = null;
-                hg.showImageOnHover = false;
-                hg.hoverHighlightGameObject = null;
-            }
-            foreach (string path in SelectionParts)
-            {
-                Transform part = button.transform.Find(path);
-                if (!part) continue;
-                recorder.Disable(part.GetComponent<Image>());
-                if (part.name == HoverHighlightName)
-                {
-                    recorder.SetActive(part.gameObject, false);
-                }
-            }
-            Transform quantity = button.transform.Find(QuantityName);
-            if (quantity)
-            {
-                recorder.SetActive(quantity.gameObject, false);
-            }
-        }
+        public override void HideSelection(MPButton button) => PickerScroll.HideSelection(recorder, button);
     }
 }

@@ -53,6 +53,18 @@ namespace SevenUI
         // The most columns the grid shows, fewer than the game's (the item scrapper's one long row), or 0 for the game's.
         public virtual int ColumnCap => 0;
 
+        // A grid slot's size and the gap between slots: the pickers' own, or a panel's smaller ones.
+        public virtual float GridSlotSize => PickerPanel.SlotSize;
+
+        public virtual float GridSlotGap => PickerPanel.SlotGap;
+
+        // The panel's size in grid mode when the source fixes it (the CHEF's, the game's window), or zero to fit the
+        // content; the panel is then centered on the screen.
+        public virtual Vector2 FixedSize => Vector2.zero;
+
+        // The space around the grid's slots, inside its container, in the panel's units.
+        public virtual int GridPadding => 0;
+
         // The narrowest the panel is in grid mode.
         public virtual float MinWidth => PickerPanel.MinPanelWidth;
 
@@ -65,6 +77,15 @@ namespace SevenUI
 
         // The part of the content holding the buttons, which stays when the rest is hidden, and goes with no options.
         public virtual Transform ContentRoot => ButtonContainer;
+
+        // The game's title, which becomes the header: a child of the content in most panels.
+        public virtual Transform TitlePart => Juice.Find(PickerPanel.TitleName);
+
+        // Whether a child of the content, besides the content root, the title, the legend and Cancel, stays shown.
+        public virtual bool Keeps(Transform part) => false;
+
+        // How far Cancel sits from its usual place just under the panel's right edge (x right, y up).
+        public virtual Vector2 CancelShift => Vector2.zero;
 
         // The options when the panel has them and has made the buttons for them: some object that changes when the game
         // gives it new ones, how many there are, and the buttons.

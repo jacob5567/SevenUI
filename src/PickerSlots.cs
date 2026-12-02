@@ -32,6 +32,15 @@ namespace SevenUI
 
         public int DetailsIndex { get; private set; } = -1;
 
+        // DetailsIndex while the details show a featured pickup instead of an option (the CHEF's result or a filled card).
+        public const int FeaturedIndex = -2;
+
+        public PickupDef FeaturedPickup { get; private set; }
+
+        public string FeaturedDescription { get; private set; } = "";
+
+        public ItemStatsText.Parts FeaturedParts { get; private set; } = new ItemStatsText.Parts();
+
         public void Clear()
         {
             Strip = null;
@@ -40,6 +49,7 @@ namespace SevenUI
             DetailsDescription = null;
             DetailsStats = null;
             DetailsIndex = -1;
+            FeaturedPickup = null;
         }
 
         // The flat panel behind the slots, and the header strip along its top.
@@ -94,6 +104,23 @@ namespace SevenUI
             int index = DetailsIndex;
             DetailsIndex = -1;
             ShowDetails(index);
+        }
+
+        // A pickup that isn't one of the options in the details: its name in its tier's color and its description, worked
+        // out once when it changes.
+        public void ShowFeatured(PickupDef pickup, bool full, StackChange change)
+        {
+            if (DetailsIndex == FeaturedIndex && pickup == FeaturedPickup) return;
+            DetailsIndex = FeaturedIndex;
+            FeaturedPickup = pickup;
+            PickerEntry entry = PickerEntry.ForPickup(pickup, change);
+            FeaturedParts = ItemStatsText.Split(entry.Description(null, full));
+            FeaturedDescription = FeaturedParts.Description;
+            DetailsName.text = entry.Name;
+            DetailsName.color = entry.Color;
+            DetailsDescription.text = FeaturedDescription;
+            DetailsStats.Set(FeaturedParts);
+            owner.Layout();
         }
 
         public void ShowDetails(int index)

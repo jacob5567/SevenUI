@@ -43,9 +43,10 @@ namespace SevenUI
                 grid.constraintCount = constraintCount;
             });
             KeepColumns();
-            grid.padding = new RectOffset(0, 0, 0, 0);
+            int pad = owner.Cards ? 0 : ui.Source.GridPadding;
+            grid.padding = new RectOffset(pad, pad, pad, pad);
             grid.childAlignment = TextAnchor.UpperLeft;
-            grid.spacing = owner.Cards ? new Vector2(CardGap, CardGap) : new Vector2(SlotGap, SlotGap);
+            grid.spacing = owner.Cards ? new Vector2(CardGap, CardGap) : new Vector2(ui.Source.GridSlotGap, ui.Source.GridSlotGap);
             RectTransform container = ui.Source.ButtonContainer;
             ui.Recorder.RecordRect(container);
             container.anchorMin = container.anchorMax = container.pivot = new Vector2(0f, 1f);
