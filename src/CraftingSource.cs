@@ -220,10 +220,18 @@ namespace SevenUI
 
         public override void Restored()
         {
-            if (MainPanel)
+            if (!MainPanel) return;
+            // The game's UIJuice slides the content up from below as the dialog opens, so the place recorded in Prepare
+            // was partway; the content goes to where the slide ends instead. Reads the juice's fields only.
+            foreach (UIJuice juice in panel.GetComponentsInChildren<UIJuice>(true))
             {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(MainPanel);
+                if (juice.panningRect == Juice)
+                {
+                    Juice.anchoredPosition = juice.transitionEndPosition;
+                    Juice.sizeDelta = juice.transitionEndSize;
+                }
             }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(MainPanel);
         }
 
         // The scroll view is the content's own child here, placed straight in it.
