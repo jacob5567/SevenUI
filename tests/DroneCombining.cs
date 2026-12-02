@@ -13,7 +13,9 @@ namespace SevenUI.Tests
     // DroneUpgradeHidden and ejects it a tier higher. Server methods; the runner is the host.
     internal static class DroneCombining
     {
-        private const string DroneCombiner = "iscDroneCombinerStation";
+        // The station's prefab, spawned straight from the game's content: DebugToolkit's spawn_interactable stopped
+        // finding iscDroneCombinerStation after the game's update of 2026-11-30.
+        private const string Prefab = "RoR2/DLC3/DroneCombinerStation/DroneCombinerStation.prefab";
         // The station's delays add up to a few seconds.
         private const float CombineTimeout = 15f;
         private static readonly WaitForEndOfFrame EndOfFrame = new WaitForEndOfFrame();
@@ -40,8 +42,7 @@ namespace SevenUI.Tests
         public static IEnumerator Combine(Harness h, List<CharacterMaster> drones, System.Action check)
         {
             Dictionary<CharacterMaster, int> before = drones.Where(drone => drone).ToDictionary(drone => drone, Tier);
-            DroneCombinerController station = null;
-            yield return h.Spawned<DroneCombinerController>($"{Commands.SpawnInteractable} {DroneCombiner}", found => station = found);
+            DroneCombinerController station = h.SpawnPrefab<DroneCombinerController>(Prefab);
             h.OnCleanup(() =>
             {
                 if (station)
