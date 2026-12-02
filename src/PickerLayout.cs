@@ -86,7 +86,11 @@ namespace SevenUI
             float top;
             if (owner.Empty)
             {
-                float textWidth = MinPanelWidth - 2f * PaddingX;
+                // A fixed panel (the CHEF's) keeps its size with nothing to offer, as the game's window does.
+                Vector2 fixedSize = source.FixedSize;
+                bool fixedPanel = fixedSize != Vector2.zero;
+                float width = fixedPanel ? fixedSize.x : MinPanelWidth;
+                float textWidth = width - 2f * PaddingX;
                 slots.Strip.sizeDelta = new Vector2(0f, StripHeight);
                 if (title)
                 {
@@ -96,7 +100,13 @@ namespace SevenUI
                 float y = StripHeight + PartGap;
                 float messageHeight = message.GetPreferredValues(message.text, textWidth, 0f).y;
                 TopLeft(message.rectTransform, PaddingX, y, textWidth, messageHeight);
-                size = new Vector2(MinPanelWidth, y + messageHeight + PaddingBottom);
+                // The CHEF's slots are hidden with nothing to craft, but RecipeHelper finds the dialog's window as the
+                // image around them, so they lie inside the panel, where the cards would be.
+                if (source is CraftingSource crafting)
+                {
+                    TopLeft(crafting.Crafting.ingredientContainer, PaddingX, y, textWidth, PickerRecipe.CardHeight);
+                }
+                size = fixedPanel ? fixedSize : new Vector2(width, y + messageHeight + PaddingBottom);
                 top = size.y / 2f;
             }
             else if (owner.Cards)
@@ -186,11 +196,14 @@ namespace SevenUI
                 float detailsBottom = y + shownDescription + shownStats;
                 if (crafts)
                 {
-                    // Cancel and Confirm in a footer at the panel's bottom right.
-                    float footer = detailsBottom + PartGap;
+                    // Cancel and Confirm in a footer at the panel's bottom right; a fixed panel keeps its size and
+                    // sits centered, with the footer at its bottom.
+                    Vector2 fixedSize = source.FixedSize;
+                    bool fixedPanel = fixedSize != Vector2.zero;
+                    float footer = fixedPanel ? fixedSize.y - PaddingBottom - CancelHeight : detailsBottom + PartGap;
                     recipe.PlaceConfirm(footer, width);
-                    size = new Vector2(width, footer + CancelHeight + PaddingBottom);
-                    top = (y + detailsHeight + PartGap + CancelHeight + PaddingBottom) / 2f;
+                    size = fixedPanel ? fixedSize : new Vector2(width, footer + CancelHeight + PaddingBottom);
+                    top = fixedPanel ? fixedSize.y / 2f : (y + detailsHeight + PartGap + CancelHeight + PaddingBottom) / 2f;
                 }
                 else if (trades)
                 {

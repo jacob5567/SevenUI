@@ -58,6 +58,10 @@ namespace SevenUI
 
         public virtual float GridSlotGap => PickerPanel.SlotGap;
 
+        // The panel's size in grid mode when the source fixes it (the CHEF's, the game's window), or zero to fit the
+        // content; the panel is then centered on the screen.
+        public virtual Vector2 FixedSize => Vector2.zero;
+
         // The narrowest the panel is in grid mode.
         public virtual float MinWidth => PickerPanel.MinPanelWidth;
 

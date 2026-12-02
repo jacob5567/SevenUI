@@ -20,6 +20,12 @@ namespace SevenUI.Tests
         private const float OpenTimeout = 5f;
         private const float SettleSeconds = 0.6f;
         private const float Tolerance = 1f;
+        // In screen pixels, for the panel against the game's window: its size to rounding, its place to a few pixels, as
+        // the game's content sits a little off the panel's center when it comes to rest.
+        private const float ScreenTolerance = 2f;
+        private const float PlaceTolerance = 8f;
+        // The game's window in the dialog's prefab (MainPanel/Juice/BGContainer/BGMain).
+        private const string GameWindow = "BGMain";
         private const string SevenUIPrefix = "SevenUI";
         // A recipe in the game's data (cdAlienHead): Death Mark and Infusion make an Alien Head. The result is read from
         // the game, so a changed recipe fails only on there being none.
@@ -31,7 +37,7 @@ namespace SevenUI.Tests
             RoR2Content.Items.Syringe, RoR2Content.Items.Bear, RoR2Content.Items.Hoof, RoR2Content.Items.Feather,
             RoR2Content.Items.Behemoth, RoR2Content.Items.Knurl,
         };
-        // More kinds than the 128 slots (16 by 8) the grid shows before it scrolls.
+        // More kinds than the slots the grid shows before it scrolls (CraftingSource.Columns by ShownRows).
         private const int ManyItems = 140;
         private static readonly ItemTier[] ManyTiers = { ItemTier.Tier1, ItemTier.Tier2, ItemTier.Tier3, ItemTier.Boss };
         // Where the game's parts sit in the prefab, which the game's look puts them back under.
@@ -39,6 +45,7 @@ namespace SevenUI.Tests
         {
             ("Label", "LabelContainer"), ("CancelButton", "SubmenuContainer"), ("SubmenuLegend", "SubmenuContainer"),
             ("Scroll View", "SettingsSubPanel"), ("Scrollbar Vertical", "SettingsSubPanel"), ("Confirm Button", "Result"),
+            ("InventoryContainer", "BGContainer"),
         };
 
         public static IEnumerable<Scenario> All()
@@ -129,7 +136,7 @@ namespace SevenUI.Tests
             yield return Open(h, found => panel = found);
             yield return h.Until(() => Problem(panel) == null, () => Problem(panel));
             yield return h.Until(() => ExchangeChecks.Scrolling(panel) == null, () => ExchangeChecks.Scrolling(panel));
-            if (given.Count > CraftingSource.Columns * 8 && panel.Columns != CraftingSource.Columns)
+            if (given.Count > CraftingSource.Columns * CraftingSource.ShownRows && panel.Columns != CraftingSource.Columns)
                 throw h.Fail($"the grid has {panel.Columns} columns, not {CraftingSource.Columns}");
             Camera camera = panel.MainPanel.GetComponentInParent<Canvas>().worldCamera;
             Rect screen = CanvasLayoutChecks.ScreenOf(camera);
@@ -213,7 +220,10 @@ namespace SevenUI.Tests
             Vector2 cell = source.Grid.cellSize;
             if (Mathf.Abs(cell.x - source.GridSlotSize) > Tolerance || Mathf.Abs(cell.y - source.GridSlotSize) > Tolerance)
                 return $"the grid's slots are {cell}, not {source.GridSlotSize:0.#} square";
-            if (Mathf.Abs(mainRect.width - source.MinWidth) > Tolerance) return $"the panel is {mainRect.width:0.#} wide, not the {source.MinWidth:0.#} of {CraftingSource.Columns} columns";
+            if (Mathf.Abs(mainRect.width - CraftingSource.WindowSize) > Tolerance || Mathf.Abs(mainRect.height - CraftingSource.WindowSize) > Tolerance)
+                return $"the panel is {mainRect.size}, not the game's window, {CraftingSource.WindowSize:0.#} square";
+            if (panel.Buttons.Count > CraftingSource.Columns && panel.Columns != CraftingSource.Columns)
+                return $"the grid has {panel.Columns} columns, not the {CraftingSource.Columns} that fit the window";
             if (panel.Title == null || panel.Title.text != Language.GetString("MEALPREP_NAME")) return $"the header reads \"{panel.Title?.text}\"";
             if (string.IsNullOrEmpty(recipe.ContextText.text)) return "the header has no line at its right";
             List<PickerRecipe.Card> cards = recipe.Slots.Append(recipe.Result).ToList();
@@ -280,12 +290,22 @@ namespace SevenUI.Tests
             }
             CraftingPanel crafting = opened.GetComponent<CraftingPanel>();
             if (crafting.ingredientContainer.parent.name != "Ingredients") throw h.Fail($"the slots are under {crafting.ingredientContainer.parent.name}, not Ingredients");
+            // The game's window, on screen; the restyled panel covers the same.
+            RectTransform window = parts.FirstOrDefault(part => part.name == GameWindow) as RectTransform;
+            if (!window) throw h.Fail($"the dialog has no {GameWindow}");
+            Camera camera = window.GetComponentInParent<Canvas>().worldCamera;
+            Rect gameRect = CanvasLayoutChecks.OnScreen(camera, window);
             yield return h.Screenshot("vanilla");
             h.SetConfig(settings.FlatPanels, true);
             PickerPanel again = null;
             yield return h.Until(() => (again = Styled()) != null && again.Component == opened, "the dialog restyled again", OpenTimeout);
             restyled(again);
             yield return h.Wait(SettleSeconds);
+            Rect styledRect = CanvasLayoutChecks.OnScreen(camera, again.MainPanel);
+            if (Mathf.Abs(styledRect.center.x - gameRect.center.x) > PlaceTolerance || Mathf.Abs(styledRect.center.y - gameRect.center.y) > PlaceTolerance ||
+                Mathf.Abs(styledRect.width - gameRect.width) > ScreenTolerance || Mathf.Abs(styledRect.height - gameRect.height) > ScreenTolerance)
+                throw h.Fail($"the panel is at {styledRect} on screen, the game's window at {gameRect}");
+            h.Log($"the panel {styledRect} covers the game's window {gameRect}");
         }
 
         private static Rect RectIn(RectTransform root, RectTransform rect)

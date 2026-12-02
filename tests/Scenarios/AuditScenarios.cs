@@ -16,6 +16,11 @@ namespace SevenUI.Tests
     internal static class AuditScenarios
     {
         private const float SettleSeconds = 1f;
+        // RecipeHelper's sidebar columns, on the CHEF's dialog.
+        private const string SidebarLeft = "RecipeHelperSidebarLeft";
+        private const string SidebarRight = "RecipeHelperSidebarRight";
+        // In screen pixels: RecipeHelper's margin beside the window (12 of the panel's units) and some slack.
+        private const float MaxSidebarGap = 30f;
         // Enough different items for two rows in the item bar.
         private const int ItemBarRows = 30;
         private const string MealPrep = "RoR2/DLC3/MealPrep/MealPrep.prefab";
@@ -100,9 +105,47 @@ namespace SevenUI.Tests
                 if (prompt) prompt.ClearParticipant();
             });
             prompt.SetParticipantMasterFromInteractor(interactor);
-            yield return h.Until(() => Object.FindObjectOfType<RoR2.UI.CraftingPanel>(), "the CHEF's dialog open");
+            RoR2.UI.CraftingPanel dialog = null;
+            yield return h.Until(() => dialog = Object.FindObjectOfType<RoR2.UI.CraftingPanel>(), "the CHEF's dialog open");
             yield return h.Wait(SettleSeconds * 2f);
+            yield return h.Until(() => SidebarProblem(dialog) == null, () => SidebarProblem(dialog));
             yield return h.CaptureLooks();
+            yield return h.Until(() => SidebarProblem(dialog) == null, () => SidebarProblem(dialog));
+        }
+
+        // Null when RecipeHelper's sidebar shows, on screen, beside the CHEF's panel and not over it, and so does its
+        // second column if it has one.
+        private static string SidebarProblem(RoR2.UI.CraftingPanel dialog)
+        {
+            if (!dialog) return "the CHEF's dialog closed";
+            RectTransform main = (RectTransform)dialog.transform.Find(PickerPanel.MainPanelName);
+            Camera camera = main.GetComponentInParent<Canvas>().worldCamera;
+            // The window: SevenUI's panel when styled, else the game's frame.
+            Transform frame = dialog.transform.Find(PickerPanel.MainPanelName + "/Juice/BGContainer/BGMain");
+            RectTransform window = frame && frame.gameObject.activeInHierarchy ? (RectTransform)frame : main;
+            Rect panel = CanvasLayoutChecks.OnScreen(camera, window);
+            Rect screen = CanvasLayoutChecks.ScreenOf(camera);
+            bool shown = false;
+            foreach (string name in new[] { SidebarLeft, SidebarRight })
+            {
+                Transform column = dialog.transform.Find(name);
+                if (!column || !column.gameObject.activeInHierarchy) continue;
+                shown = true;
+                Rect rect = CanvasLayoutChecks.OnScreen(camera, (RectTransform)column);
+                if (rect.Overlaps(panel)) return $"{name} {rect} overlaps the panel {panel} ({window.name})";
+                if (rect.xMin < screen.xMin - 1f || rect.xMax > screen.xMax + 1f) return $"{name} {rect} runs off the screen {screen}";
+            }
+            if (!shown) return "RecipeHelper's sidebar isn't showing";
+            // RecipeHelper found the window when its left column reaches to a margin short of it; without it, the column
+            // is a narrower fallback by the screen's edge.
+            Transform left = dialog.transform.Find(SidebarLeft);
+            Rect leftRect = left && left.gameObject.activeInHierarchy ? CanvasLayoutChecks.OnScreen(camera, (RectTransform)left) : Rect.zero;
+            if (left && left.gameObject.activeInHierarchy && panel.xMin - leftRect.xMax > MaxSidebarGap)
+            {
+                return $"the left column ends at {leftRect.xMax:0}, {panel.xMin - leftRect.xMax:0}px short of the window {panel}: RecipeHelper didn't find it " +
+                       $"(slots {CanvasLayoutChecks.OnScreen(camera, dialog.ingredientContainer)}, inventory {CanvasLayoutChecks.OnScreen(camera, dialog.inventoryContainer)})";
+            }
+            return null;
         }
 
         private static BaseUnityPlugin Mod(Harness h, string name)

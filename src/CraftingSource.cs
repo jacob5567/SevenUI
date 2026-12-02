@@ -23,13 +23,21 @@ namespace SevenUI
         // The game's text for the dialog's purpose, shown at the header strip's right.
         private const string ContextToken = "MEALPREP_PANEL_CONTEXT";
         private const string NameToken = "MEALPREP_NAME";
-        // The items' slots are the small ones (PickerPanel.SmallSlotSize), 16 to a row, and 8 rows show before the grid
-        // scrolls. The panel keeps the width of 16 columns however few items there are, so the cards above keep their
-        // size.
+        // The panel is the size of the game's window (BGContainer/BGMain, a square 870.4 units across in the panel's
+        // own units, centered), so it covers what the game's did and RecipeHelper's sidebars beside it fit as they do
+        // with the game's look (Jacob, 2026-12-01).
+        internal const float WindowSize = 870.4f;
+        // The items' slots are the small ones (PickerPanel.SmallSlotSize), as many to a row as fit the window, and as
+        // many rows as fit between the cards and the details, which keep room for a long description with stats.
         private const float ItemSlotSize = PickerPanel.SmallSlotSize;
         private const float ItemSlotGap = PickerPanel.SmallSlotGap;
-        internal const int Columns = 16;
-        private const int ShownRows = 8;
+        private const float DetailsRoom = 180f * PickerPanel.Canvas;
+        internal static readonly int Columns = Fit(WindowSize - 2f * PickerPanel.PaddingX);
+        internal static readonly int ShownRows = Fit(WindowSize - PickerPanel.StripHeight - PickerRecipe.CardHeight - 3f * PickerPanel.PartGap
+            - HudUnits.DividerHeight - PickerPanel.DetailsGap - DetailsRoom - PickerPanel.PartGap - PickerPanel.CancelHeight - PickerPanel.PaddingBottom);
+
+        // How many slots fit in this length.
+        private static int Fit(float length) => Mathf.Max(1, Mathf.FloorToInt((length + ItemSlotGap) / (ItemSlotSize + ItemSlotGap)));
 
         private readonly PickupPickerPanel panel;
         private readonly CraftingPanel crafting;
@@ -83,7 +91,9 @@ namespace SevenUI
 
         public override float MaxContentHeight => ShownRows * ItemSlotSize + (ShownRows - 1) * ItemSlotGap;
 
-        public override float MinWidth => Columns * ItemSlotSize + (Columns - 1) * ItemSlotGap + 2f * PickerPanel.PaddingX;
+        public override float MinWidth => WindowSize;
+
+        public override Vector2 FixedSize => new Vector2(WindowSize, WindowSize);
 
         public override Transform ContentRoot => scrollView ? scrollView : ButtonContainer;
 
@@ -130,6 +140,14 @@ namespace SevenUI
             MoveScrollbars();
             MoveUp(crafting.ingredientContainer);
             MoveUp(crafting.confirmButton.transform);
+            // The game's inventory box, left empty by the scroll view's move and hidden with the art. RecipeHelper finds
+            // the dialog's window as the image around both it and the slots, so it lies over the grid, inside the panel;
+            // left under the stretched content it would be wider than the panel.
+            if (crafting.inventoryContainer)
+            {
+                recorder.RecordRect(crafting.inventoryContainer);
+                MoveUp(crafting.inventoryContainer);
+            }
             Transform viewport = ButtonContainer.parent;
             foreach (Transform part in new[] { scrollView, viewport, (Transform)crafting.ingredientContainer })
             {
@@ -235,8 +253,14 @@ namespace SevenUI
         }
 
         // The scroll view is the content's own child here, placed straight in it.
-        public override void PlaceContent(float x, float y, float width, float height, float contentHeight) =>
+        public override void PlaceContent(float x, float y, float width, float height, float contentHeight)
+        {
             scroll.Place(ButtonContainer, null, x, y, width, height, contentHeight);
+            if (crafting.inventoryContainer)
+            {
+                PickerUi.TopLeft(crafting.inventoryContainer, x, y, width, height);
+            }
+        }
 
         public override void HideSelection(MPButton button) => PickerScroll.HideSelection(recorder, button);
 
