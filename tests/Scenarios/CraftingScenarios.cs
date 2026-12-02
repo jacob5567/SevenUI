@@ -263,6 +263,11 @@ namespace SevenUI.Tests
             if (Mathf.Abs(confirm.yMax - cancel.yMax) > Tolerance) return $"Confirm and Cancel aren't side by side ({confirm.yMax:0.#}, {cancel.yMax:0.#})";
             if (cancel.xMax > confirm.xMin + Tolerance) return $"Cancel {cancel} isn't left of Confirm {confirm}";
             if (Mathf.Abs(mainRect.xMax - confirm.xMax - PickerPanel.PaddingX) > Tolerance) return $"Confirm ends {mainRect.xMax - confirm.xMax:0.#} from the panel's edge";
+            // The details sit between the grid and the footer, clear of both.
+            Rect divider = RectIn(main, panel.DetailsDivider);
+            Rect description = RectIn(main, panel.DetailsDescriptionText.rectTransform);
+            if (divider.yMax > grid.yMin - PickerPanel.PartGap + Tolerance) return $"the details' line {divider} is less than a gap under the grid {grid}";
+            if (description.yMin < confirm.yMax + PickerPanel.PartGap - Tolerance) return $"the details {description} run into the footer {confirm}";
             Transform juice = panel.Source.Juice;
             string art = string.Join(", ", juice.Cast<Transform>()
                 .Where(child => child.gameObject.activeSelf && child != panel.Source.ContentRoot && !child.name.StartsWith(SevenUIPrefix) &&

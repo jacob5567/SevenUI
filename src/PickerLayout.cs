@@ -176,8 +176,6 @@ namespace SevenUI
                 float shownHeight = Mathf.Min(gridHeight, source.MaxContentHeight);
                 source.PlaceContent((width - gridWidth) / 2f, y, gridWidth, shownHeight, gridHeight);
                 y += shownHeight + PartGap;
-                TopLeft(slots.Divider, PaddingX, y, textWidth, HudUnits.DividerHeight);
-                y += HudUnits.DividerHeight + DetailsGap;
                 // A scrapper's option names itself in the exchange strip instead.
                 bool trades = exchange.Strip;
                 float nameHeight = trades ? -NameGap : slots.DetailsName.GetPreferredValues("A").y;
@@ -192,6 +190,20 @@ namespace SevenUI
                 string shownText = featured ? slots.FeaturedDescription
                     : detailsIndex >= 0 && detailsIndex < count ? buttons[detailsIndex].ShownDescription : "";
                 float shownDescription = slots.DetailsDescription.GetPreferredValues(shownText, textWidth, 0f).y;
+                // A fixed panel (the CHEF's) keeps its footer at the bottom, and the details sit just above it, with the
+                // space left over between them and the grid. Their top is where the tallest item's would start, so the
+                // line over them stays put as the hovered item changes.
+                Vector2 fixedSize = source.FixedSize;
+                bool fixedPanel = crafts && fixedSize != Vector2.zero;
+                float footer = fixedSize.y - PaddingBottom - CancelHeight;
+                if (fixedPanel)
+                {
+                    float shownBlock = shownDescription + slots.DetailsStats.Layout(0f, 0f, textWidth);
+                    float block = HudUnits.DividerHeight + DetailsGap + nameHeight + NameGap + Mathf.Max(detailsHeight, shownBlock);
+                    y = Mathf.Max(y, footer - PartGap - block);
+                }
+                TopLeft(slots.Divider, PaddingX, y, textWidth, HudUnits.DividerHeight);
+                y += HudUnits.DividerHeight + DetailsGap;
                 TopLeft(slots.DetailsName.rectTransform, PaddingX, y, textWidth, nameHeight);
                 y += nameHeight + NameGap;
                 TopLeft(slots.DetailsDescription.rectTransform, PaddingX, y, textWidth, shownDescription);
@@ -202,9 +214,10 @@ namespace SevenUI
                 {
                     // Cancel and Confirm in a footer at the panel's bottom right; a fixed panel keeps its size and
                     // sits centered, with the footer at its bottom.
-                    Vector2 fixedSize = source.FixedSize;
-                    bool fixedPanel = fixedSize != Vector2.zero;
-                    float footer = fixedPanel ? fixedSize.y - PaddingBottom - CancelHeight : detailsBottom + PartGap;
+                    if (!fixedPanel)
+                    {
+                        footer = detailsBottom + PartGap;
+                    }
                     recipe.PlaceConfirm(footer, width);
                     size = fixedPanel ? fixedSize : new Vector2(width, footer + CancelHeight + PaddingBottom);
                     top = fixedPanel ? fixedSize.y / 2f : (y + detailsHeight + PartGap + CancelHeight + PaddingBottom) / 2f;

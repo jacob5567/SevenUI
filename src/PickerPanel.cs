@@ -202,6 +202,9 @@ namespace SevenUI
 
         public TMP_Text DetailsDescriptionText => slots.DetailsDescription;
 
+        // The line over the details.
+        public RectTransform DetailsDivider => slots.Divider;
+
         internal object ShownOptions => shownOptions;
 
         internal int ShownOptionCount => shownOptionCount;
