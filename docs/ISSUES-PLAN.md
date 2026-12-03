@@ -1,8 +1,8 @@
 # Plan for the open Super Productivity tasks
 
-**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since; Phase K shipped as 1.10.1. Phase N plans the panels found still in the game's look on 2026-11-24. Phase G has not started.
+**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since; Phase K shipped as 1.10.1. Phase L is merged and waits for its release, 1.11.0. Phase N plans the panels found still in the game's look on 2026-11-24, and Phase O the three bugs added from 2026-11-24 to 2026-11-30, which run after L. Phase G has not started.
 
-This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M); and two added on 2026-11-24 for the panels still in the game's look (Phase N). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both), 36 for K to M and 16 for N.
+This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M); and two added on 2026-11-24 for the panels still in the game's look (Phase N); and three bugs added from 2026-11-24 to 2026-11-30 (Phase O). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both), 36 for K to M, 16 for N and 13 for O.
 
 ## Why this order
 
@@ -267,7 +267,7 @@ Why this order:
 **Tests:** `pickers`, `panels` and `scoreboard`, then the full run. M1: one pickup per tier spawned in front of the player, each `Highlight.GetColor()` equal to SevenUI's shade, and the game's color with the setting off. M2: an icon's rim pixels match the shade, and are the original with the setting off.
 **Manual check:** the outlines on a bright and a dark stage, the hover outline and the unaffordable grey (M1); the icons at the HUD's real sizes, with Hallowed Concepts' items and a modded item (M2).
 
-**Release point:** a feature release, 1.12.0. Then Phase N.
+**Release point:** a feature release, 1.13.0. Then Phase N.
 
 ### Phase N: the panels still in the game's look (16 h)
 
@@ -284,7 +284,28 @@ Found on 2026-11-24, when Jacob asked for other dialogs like the CHEF's. The pic
 **Tests:** `pickers`, then the full run. N1: each of these panels, opened from its Command cube as now, checked as styled (`CheckStyled`) instead of logged as left alone, and back in the game's look with `RestyleItemPickers` off. N2: the panel opened with `remote_operation` after the player dies, its grid and header checked and both looks shot.
 **Manual check:** each N1 panel at its own interactable where it can be reached (Shrine of Rebirth, a Charity Node, the acolyte unlock, a trial, the Veil of Memory); N2 by dying with drones out, with the mouse and a gamepad.
 
-**Release point:** a feature release, 1.13.0. Then Phase G.
+**Release point:** a feature release, 1.14.0. Then Phase G.
+
+## Tasks added after 1.10.1 (Phase O)
+
+Three bugs were triaged on 2026-12-02. They run right after Phase L, before M and N, as bugs come before features.
+
+### Phase O: bugs (13 h)
+
+| # | Task | Est. | Depends on |
+|---|---|---|---|
+| O1 | Barrier on full-size ally cards is the player bar's height, not its share | 3 h | none |
+| O2 | Equal spacing between Karma's dashes | 2 h | none |
+| O3 | The Functional Coupler's deck moves inside the equipment slot | 8 h | none |
+
+- O1: the flat styles' barrier is `FlatSprite.TopStrip`, a sliced sprite whose 6 px top border stays that tall on any bar (`FlatHealthStyles.StripBar`), and the ally cards share the player bar's styles. Size the ally card's strip to the share it has on the player bar, by the barrier image's `pixelsPerUnitMultiplier` if the game leaves it alone, else a style copy switched as `SetCompact` does.
+- O2: `KarmaRow.Layout` places the dashes at fractional pixels, so the 2 px gaps draw as 1 to 3. Lay them out on whole screen pixels, as the shared ally bar's segments are.
+- O3: the game's 1.5.1 moved the survivor displays over the skills (Seeker's Tranquility count, Operator's queue), which may now meet the deck above the equipment slot. Jacob chose a redesign on 2026-12-02 (design D3, "SevenUI Functional Coupler in the equipment slot"; the task's notes have the sizes): the deck moves inside the slot, with a pip per equipment along the top left, the swap keys at the top right and the next equipment in a round badge at the bottom left, with a cooldown ring. Nothing hangs over the utility area any more. Open: a cap on the pips, and the swap animation. Check the original overlap as Seeker and Operator before and after.
+
+**Tests:** `ally_portraits` and `panels`, then the full run. O1: a full-size ally card given barrier, its strip's height over its bar's within a pixel of the player bar's. O2: with Karma on, every gap between dashes the same number of screen pixels. O3: `next_equipment_deck_swaps` and `equipment_deck_keys_clear_of_drones` adapted: every part of the deck inside the slot's rect, the pips' count and fill, the badge showing the next equipment, the ring and grey while recharging, and the game's alternate slot back with `FlatPanels` off.
+**Manual check:** an ally card with barrier beside the player bar (O1); the Karma row at 1440p and 1080p (O2); swapping with a Coupler as Seeker and Operator, and MUL-T's Retool (O3).
+
+**Release point:** a feature release, 1.12.0, since O3 changes how the deck looks. Then Phase M.
 
 ## Phase G: large design jobs (81 h)
 
