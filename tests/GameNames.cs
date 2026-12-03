@@ -27,7 +27,9 @@ namespace SevenUI.Tests
         public const string SmallChest = "iscChest1";
         // The column under the run info, which holds the objective panel.
         public const string RightInfoBar = "RightInfoBar";
-        public const string ShrineOfBlood = "iscShrineBlood";
+        // Spawned from its prefab: DebugToolkit's spawn_interactable stopped finding iscShrineBlood on some runs after
+        // the game's update of 2026-11-30.
+        public const string ShrineOfBlood = "RoR2/Base/ShrineBlood/ShrineBlood.prefab";
         public const string LunarPod = "iscLunarChest";
         public const string BrokenDrone = "iscBrokenDrone1";
         public const string Barrel = "iscBarrel1";
