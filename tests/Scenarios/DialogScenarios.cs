@@ -53,6 +53,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "dialog_follows_flat_panels", Stages.TitanicPlains, FollowsFlatPanels);
             yield return new Scenario(1, "dialog_opened_while_off", Stages.TitanicPlains, OpenedWhileOff);
             yield return new Scenario(1, "dialog_close_leaves_nothing", Stages.TitanicPlains, CloseLeavesNothing);
+            yield return new Scenario(1, "dialog_band_goes_with_dialog", Stages.TitanicPlains, BandGoesWithDialog);
             yield return new Scenario(1, "dialog_ending_in_red", Stages.TitanicPlains, EndingInRed);
         }
 
@@ -172,6 +173,37 @@ namespace SevenUI.Tests
             yield return h.Until(() => DialogLook(next, 1, null) == null && styler.StyledCount == 1, () => $"the next dialog: {DialogLook(next, 1, null)} {h.Diagnosis()}");
             Close(next);
             yield return h.Until(() => SimpleDialogBox.instancesList.Count == 0, () => $"the dialog is still open {h.Diagnosis()}");
+        }
+
+        // The band hangs on the dialog's root canvas, so a dialog destroyed while its canvas lives on (the host ending
+        // the game) must not leave it behind. The dialog is moved under a canvas of the test's own, before the styler
+        // first sees it, and only the dialog is destroyed.
+        private static IEnumerator BandGoesWithDialog(Harness h)
+        {
+            DialogBoxStyler styler = Object.FindObjectOfType<DialogBoxStyler>();
+            if (!styler) throw h.Fail("the dialog styler isn't on the plugin");
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            GameObject canvasObject = new GameObject("SevenUITestDialogCanvas", typeof(Canvas));
+            canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            h.OnCleanup(() =>
+            {
+                if (canvasObject)
+                {
+                    Object.Destroy(canvasObject);
+                }
+            });
+            SimpleDialogBox box = Open(h, 2, ShortBodyToken);
+            box.rootObject.transform.SetParent(canvasObject.transform, false);
+            yield return h.Until(() => DialogLook(box, 2, null) == null && styler.StyledCount == 1, () => $"{DialogLook(box, 2, null)} ({styler.StyledCount} styled) {h.Diagnosis()}");
+            if (!canvasObject.GetComponentsInChildren<Image>(true).Any(image => image.name == DialogBoxStyler.BandName))
+            {
+                throw h.Fail("the band isn't on the test's canvas, so this checks nothing");
+            }
+            Close(box);
+            yield return h.Until(() => SimpleDialogBox.instancesList.Count == 0 && styler.StyledCount == 0,
+                () => $"{SimpleDialogBox.instancesList.Count} dialogs open, {styler.StyledCount} still tracked {h.Diagnosis()}");
+            yield return h.Until(() => canvasObject && canvasObject.GetComponentsInChildren<Image>(true).All(image => image.name != DialogBoxStyler.BandName),
+                () => $"the dialog band outlived its dialog on a canvas that lived on {h.Diagnosis()}");
         }
 
         private static SimpleDialogBox Open(Harness h, int buttons, string bodyToken)
