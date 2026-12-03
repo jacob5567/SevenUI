@@ -5,9 +5,9 @@ namespace SevenUI
     // The scoreboard and sprint buttons' icons, drawn in code as flat white strokes to tint: a ranked list (three rows,
     // each with a square marker), a double chevron for sprint, and the same chevrons pointing down for descending,
     // which the sprint button shows while the player flies a remote-operated drone. Also the hairline arrow between the
-    // old and new items of a transformation notification, and a single chevron pointing down, from the next equipment
-    // into the equipment slot, and the check and cross drawn inside a done or failed objective's box. Each is a union of
-    // square-capped strokes, so the chevrons' corners come out mitred.
+    // old and new items of a transformation notification, the check and cross drawn inside a done or failed objective's
+    // box, and the disc and rings of the equipment deck's pips and badge. Most are a union of square-capped strokes, so
+    // the chevrons' corners come out mitred.
     internal static class FlatIcons
     {
         // Each icon is designed on a 30-unit grid, as on the design canvas, and drawn in the middle of a 36-unit
@@ -52,12 +52,11 @@ namespace SevenUI
             new Vector2(20f, 9f), new Vector2(26f, 15f),
             new Vector2(26f, 15f), new Vector2(20f, 21f),
         };
-        // One chevron pointing down, in the middle of the grid.
-        private static readonly Vector2[] DownStrokes =
-        {
-            new Vector2(9f, 12f), new Vector2(15f, 18f),
-            new Vector2(15f, 18f), new Vector2(21f, 12f),
-        };
+        // The disc and rings fill the whole texture, not the design's 30 units, so they size by the box they fill. A
+        // ring's width is its share of the box: 2 of the deck badge's 34 pixels, 1 of a pip's 6.
+        private const float EdgeInset = 0.5f;
+        private const float BadgeRingWidth = Grid * 2f / 34f;
+        private const float PipRingWidth = Grid / 6f;
         private const float ChevronHalfWidth = 1.25f;
         // A check and a cross filling an objective's box when the grid's 30 units span it (ObjectiveCheckbox), as on the
         // Phase H design doc's design H; their strokes are heavier, about the box's edge.
@@ -79,7 +78,9 @@ namespace SevenUI
         private static Sprite sprint;
         private static Sprite descend;
         private static Sprite arrow;
-        private static Sprite down;
+        private static Sprite disc;
+        private static Sprite badgeRing;
+        private static Sprite pipRing;
         private static Sprite check;
         private static Sprite cross;
         private static Sprite corner;
@@ -87,7 +88,9 @@ namespace SevenUI
         public const string SprintName = "SevenUISprintIcon";
         public const string DescendName = "SevenUIDescendIcon";
         public const string ArrowName = "SevenUIArrowIcon";
-        public const string DownName = "SevenUIDownIcon";
+        public const string DiscName = "SevenUIDiscIcon";
+        public const string BadgeRingName = "SevenUIBadgeRingIcon";
+        public const string PipRingName = "SevenUIPipRingIcon";
         public const string CheckName = "SevenUICheckIcon";
         public const string CrossName = "SevenUICrossIcon";
         public const string CornerName = "SevenUICornerIcon";
@@ -140,15 +143,42 @@ namespace SevenUI
             }
         }
 
-        public static Sprite Down
+        // A filled circle across the whole sprite: a pip, and the shape that clips the badge's icon.
+        public static Sprite Disc
         {
             get
             {
-                if (!down)
+                if (!disc)
                 {
-                    down = Draw(DownName, point => StrokesDistance(point, DownStrokes));
+                    disc = Draw(DiscName, point => CircleDistance(point, 0f));
                 }
-                return down;
+                return disc;
+            }
+        }
+
+        // A thin ring across the whole sprite: the badge's outline and, filled radially, its cooldown.
+        public static Sprite BadgeRing
+        {
+            get
+            {
+                if (!badgeRing)
+                {
+                    badgeRing = Draw(BadgeRingName, point => CircleDistance(point, BadgeRingWidth));
+                }
+                return badgeRing;
+            }
+        }
+
+        // A ring a sixth as wide as its sprite: an outlined pip.
+        public static Sprite PipRing
+        {
+            get
+            {
+                if (!pipRing)
+                {
+                    pipRing = Draw(PipRingName, point => CircleDistance(point, PipRingWidth));
+                }
+                return pipRing;
             }
         }
 
@@ -215,6 +245,14 @@ namespace SevenUI
                 PixelsPerUnit);
             sprite.name = name;
             return sprite;
+        }
+
+        // A disc, or with a width a ring of that width inside the same edge, filling the texture.
+        private static float CircleDistance(Vector2 point, float width)
+        {
+            float radius = Grid / 2f - EdgeInset;
+            float fromCenter = (point - new Vector2(Grid / 2f - DesignOffset, Grid / 2f - DesignOffset)).magnitude;
+            return width <= 0f ? fromCenter - radius : Mathf.Abs(fromCenter - (radius - width / 2f)) - width / 2f;
         }
 
         private static float ListDistance(Vector2 point)

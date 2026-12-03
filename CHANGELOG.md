@@ -1,3 +1,7 @@
+## Unreleased
+
+- With a Functional Coupler, the equipment you can switch to shows inside the equipment slot instead of above it: a pip for each equipment (the one in use filled), your swap keys in the top right corner and the next equipment in a round badge in the bottom left, with a ring that fills while it recharges. The icons fading behind it and the arrow are gone, and nothing hangs over Operator's drone queue or Drifter's bag display any more.
+
 ## 1.10.1
 
 - With LookingGlass, stat lines whose label carries a number, such as Medkit's and Monster Tooth's "Healing" and Vile Censer's "Stun Chance", show below the divider with the label on the left and the value in the stats column, like every other stat line.
