@@ -28,6 +28,8 @@ namespace SevenUI.Tests
         private const int StandInPlayers = 2;
         // The share of an ally's health given to it as barrier.
         private const float BarrierShare = 0.5f;
+        // How far apart, in pixels, the ally and player strips' shares of the bar may draw.
+        private const float PixelOff = 1f;
         private const int DronesPerStandIn = 2;
 
         public static IEnumerable<Scenario> All()
@@ -42,6 +44,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "ally_portraits_drone_scrapped", Stages.TitanicPlains, DroneScrapped);
             yield return new Scenario(1, "ally_portraits_players_stay_full", Stages.TitanicPlains, PlayersStayFull);
             yield return new Scenario(1, "ally_portraits_compact_barrier", Stages.TitanicPlains, CompactBarrier);
+            yield return new Scenario(1, "ally_portraits_full_barrier_strip", Stages.TitanicPlains, FullBarrierStrip);
             yield return new Scenario(1, "ally_portraits_group_toggle", Stages.TitanicPlains, GroupToggle);
             yield return new Scenario(1, "ally_portraits_compact_toggle", Stages.TitanicPlains, CompactToggle);
             yield return new Scenario(1, "ally_portraits_flat_panels_toggle", Stages.TitanicPlains, FlatPanelsToggle);
@@ -336,6 +339,57 @@ namespace SevenUI.Tests
             yield return h.Wait(DeathStyleSeconds);
             yield return h.Screenshot("barriers");
         }
+
+        // A full-size ally card's barrier strip is the same share of its bar's height as on the player's bar, within a
+        // pixel of the bar's height: the sliced strip's border is one height whatever the bar's, which the mod scales on
+        // the shorter ally bar. A barrier decays too fast to wait on, so both bodies are given one and measured at once.
+        private static IEnumerator FullBarrierStrip(Harness h)
+        {
+            List<CharacterMaster> allies = new List<CharacterMaster>();
+            yield return Allies.SummonLoneAllies(h, 1, allies);
+            yield return h.Wait(SettleSeconds);
+            AllyCardController card = AllyCardChecks.Cards(h).FirstOrDefault(c => c.gameObject.activeSelf &&
+                !IsCompact(c) && c.sourceMaster && allies.Contains(c.sourceMaster) && c.sourceMaster.GetBody());
+            if (!card) throw h.Fail($"no full-size ally card shown {h.Diagnosis()}");
+            HealthBar playerBar = SevenUIChecks.HudRoot(h).GetComponentsInChildren<HealthBar>(true)
+                .FirstOrDefault(bar => !bar.GetComponentInParent<AllyCardController>());
+            if (!playerBar) throw h.Fail("no player health bar");
+            HealthComponent[] healths = { card.sourceMaster.GetBody().healthComponent, Harness.LocalBody.healthComponent };
+            foreach (HealthComponent health in healths)
+            {
+                health.AddBarrier(health.fullCombinedHealth * BarrierShare);
+            }
+            yield return h.Wait(DeathStyleSeconds);
+            Image allyStrip = BarrierStrip(card.healthBar);
+            Image playerStrip = BarrierStrip(playerBar);
+            if (!allyStrip || !playerStrip)
+            {
+                throw h.Fail($"no barrier strip drawn (ally {(bool)allyStrip}, player {(bool)playerStrip})");
+            }
+            float allyHeight = allyStrip.rectTransform.rect.height;
+            float playerHeight = playerStrip.rectTransform.rect.height;
+            float allyShare = StripHeight(allyStrip) / allyHeight;
+            float playerShare = StripHeight(playerStrip) / playerHeight;
+            // In screen pixels of the ally bar.
+            RectTransform allyRect = allyStrip.rectTransform;
+            float allyPixels = CanvasLayoutChecks.OnScreen(PixelSpans.Eye(allyRect), allyRect).height;
+            float off = Mathf.Abs(allyShare - playerShare) * allyPixels;
+            h.Log($"[ally_portraits] barrier strip: {allyShare:0.###} of a {allyHeight:0.#} unit ally bar, " +
+                  $"{playerShare:0.###} of a {playerHeight:0.#} unit player bar, {off:0.##} px apart");
+            if (off > PixelOff)
+            {
+                throw h.Fail($"the ally bar's barrier strip is {allyShare:0.###} of its height, the player's " +
+                             $"{playerShare:0.###}: {off:0.##} px apart");
+            }
+        }
+
+        // The image a bar draws its barrier with: the one with the strip sprite, active while it has barrier.
+        private static Image BarrierStrip(HealthBar bar) => bar.GetComponentsInChildren<Image>()
+            .FirstOrDefault(image => image.isActiveAndEnabled && image.sprite == FlatSprite.TopStrip);
+
+        // How tall the sliced strip's border draws, in the image's units.
+        private static float StripHeight(Image image) =>
+            image.sprite.border.w / (image.pixelsPerUnit * image.pixelsPerUnitMultiplier);
 
         // Two stand-in players, each with drones of their own, and enough lone allies of the viewer's for compact cards and
         // the more row: every player's card must stay full size, shown and above the chat, in the game's player order, with
