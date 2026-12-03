@@ -43,8 +43,9 @@ namespace SevenUI
                 "Place the scoreboard as on SevenUI's design: near the top of the screen, centered between its left edge " +
                 "and the run info. Off centers it on the screen, where the game puts it. Only with FlatPanels on.");
             EquipmentDeck = config.Bind("Panels", "EquipmentDeck", true,
-                "Show the next equipment as a deck of icons above the equipment slot with a Functional Coupler. Off shows no deck, " +
-                "only the slot. Only with FlatPanels on.");
+                "Show the equipment you can switch to inside the equipment slot with a Functional Coupler: a pip for " +
+                "each equipment, your swap keys and the next equipment in a small round badge. Off shows only the slot. " +
+                "Only with FlatPanels on.");
             RestyleItemPickers = config.Bind("Panels", "RestyleItemPickers", true,
                 "Restyle the panels where you pick an item, such as Command and Void Potentials. Off keeps the game's look for " +
                 "them. Only with FlatPanels on.");
