@@ -100,6 +100,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "pause_menu_follows_flat_panels", Stages.TitanicPlains, PauseMenuFollowsFlatPanels);
             yield return new Scenario(1, "pause_menu_setting_off", Stages.TitanicPlains, PauseMenuSettingOff);
             yield return new Scenario(1, "timer_hundredths_setting", Stages.TitanicPlains, TimerHundredthsSetting);
+            yield return new Scenario(1, "karma_dashes_even", Stages.TitanicPlains, KarmaDashesEven);
             yield return new Scenario(1, "health_regen_setting", Stages.TitanicPlains, HealthRegenSetting);
             yield return new Scenario(1, "hud_settles", Stages.TitanicPlains, HudSettles);
             yield return new Scenario(1, "protection_striped_on_player", Stages.TitanicPlains, ProtectionStripedOnPlayer);
@@ -172,6 +173,42 @@ namespace SevenUI.Tests
             yield return h.ExpectDifficultyAndKarmaShown(KarmaManager.maxKarma);
             RunSetUp.SetKarma(h, 1);
             yield return h.ExpectDifficultyAndKarmaShown(1);
+            RunSetUp.SetKarma(h, RunSetUp.KarmaOff);
+            yield return h.ExpectDifficultyAndKarmaShown(RunSetUp.KarmaOff);
+        }
+
+        // With Karma on, the gaps between the Karma row's segments are as wide on the screen, each a whole number of
+        // pixels, and the segments are within a pixel of each other. Sets Karma itself and puts it back.
+        private static IEnumerator KarmaDashesEven(Harness h)
+        {
+            RunSetUp.SetKarma(h, 3);
+            yield return h.ExpectDifficultyAndKarmaShown(3);
+            string look = null;
+            yield return h.Until(
+                () =>
+                {
+                    DifficultyBarController bar = UnityEngine.Object.FindObjectOfType<DifficultyBarController>();
+                    RectTransform row = bar ? bar.transform.Find(KarmaRow.RowName) as RectTransform : null;
+                    if (!row || !row.gameObject.activeInHierarchy) return false;
+                    Camera eye = PixelSpans.Eye(row);
+                    List<Rect> spans = row.GetComponentsInChildren<Image>()
+                        .Where(image => image.name == KarmaRow.SegmentName)
+                        .Select(image => CanvasLayoutChecks.OnScreen(eye, image.rectTransform))
+                        .OrderBy(rect => rect.xMin).ToList();
+                    if (spans.Count != KarmaManager.maxKarma) return false;
+                    List<float> gaps = new List<float>();
+                    for (int i = 1; i < spans.Count; i++)
+                    {
+                        gaps.Add(spans[i].xMin - spans[i - 1].xMax);
+                    }
+                    float narrowest = spans.Min(rect => rect.width);
+                    float widest = spans.Max(rect => rect.width);
+                    look = $"gaps {string.Join(", ", gaps.Select(gap => gap.ToString("0.##")))}, widths " +
+                           $"{string.Join(", ", spans.Select(rect => rect.width.ToString("0.##")))}";
+                    return gaps.All(gap => Mathf.Abs(gap - gaps[0]) < 0.05f && Mathf.Abs(gap - Mathf.Round(gap)) < 0.05f) &&
+                           gaps[0] >= 1f && widest - narrowest <= 1.05f && narrowest >= 1f;
+                },
+                () => $"the Karma row's segments on whole pixels with equal gaps ({look}) {h.Diagnosis()}");
             RunSetUp.SetKarma(h, RunSetUp.KarmaOff);
             yield return h.ExpectDifficultyAndKarmaShown(RunSetUp.KarmaOff);
         }
