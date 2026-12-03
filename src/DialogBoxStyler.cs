@@ -93,23 +93,34 @@ namespace SevenUI
             Forget();
         }
 
-        // A dialog the game destroyed takes its styling with it: only the state kept here is dropped.
+        // A dialog that was destroyed or deactivated (it leaves the game's list of open dialogs either way) is
+        // restored and forgotten. The band hangs on the root canvas, outside the dialog's own objects, so it outlives a
+        // dialog whose canvas survives (the host ending the game) unless it is destroyed here. Restore skips what the
+        // game destroyed, and a deactivated dialog that opens again is restyled afresh.
         private void Forget()
         {
             if (dialogs.Count == 0) return;
             gone.Clear();
-            foreach (SimpleDialogBox box in dialogs.Keys)
+            restoring.Clear();
+            foreach (KeyValuePair<SimpleDialogBox, Dialog> pair in dialogs)
             {
-                if (!box || !SimpleDialogBox.instancesList.Contains(box))
+                if (!pair.Key || !SimpleDialogBox.instancesList.Contains(pair.Key))
                 {
-                    gone.Add(box);
+                    gone.Add(pair.Key);
+                    restoring.Add(pair.Value);
                 }
             }
             foreach (SimpleDialogBox box in gone)
             {
                 dialogs.Remove(box);
             }
+            foreach (Dialog dialog in restoring)
+            {
+                dialog.Recorder.Restore();
+                RestoreFonts(dialog);
+            }
             gone.Clear();
+            restoring.Clear();
         }
 
         // Puts every open dialog back as the game made it, and forgets it, so turning the panels on again restyles it.
