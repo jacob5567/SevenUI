@@ -727,7 +727,7 @@ namespace SevenUI
                 panel.color = Palette.Panel;
             }
             if (!card.healthBar) return;
-            FlatHealthStyles.Apply(card.healthBar, recorder);
+            FlatHealthStyles.Apply(card.healthBar, recorder, hud ? hud.healthBar : null);
             Transform trough = card.healthBar.transform.Find(TroughName);
             Image troughImage = trough ? trough.GetComponent<Image>() : null;
             if (troughImage)
