@@ -16,7 +16,7 @@ namespace SevenUI
     // slots' and the inventory and sprint buttons') as small grey capitals without their dark plates, and the
     // scoreboard and sprint (or descend) buttons' icons as flat strokes (FlatIcons), with the tutorial popups above
     // them as dark panels (TutorialPopups). The equipment a Functional Coupler's swap or MUL-T's Retool switches to is
-    // a deck of icons above the equipment slot (EquipmentDeck). The game keeps running the slots.
+    // drawn inside the equipment slot (EquipmentDeck). The game keeps running the slots.
     internal sealed class SkillSlotsStyler : IStyler
     {
         // The inventory and sprint buttons and the key item slot, left of the skills.
@@ -211,7 +211,7 @@ namespace SevenUI
             }
             StyleNumbers(slot.cooldownText, slot.stockText);
             StyleKeys(slot.transform);
-            // The main slot; the alternate one, which shows the next equipment, is drawn as a deck above it.
+            // The main slot; the alternate one, which shows the next equipment, is shown by the deck inside the main slot.
             if (slot.displayAlternateEquipment)
             {
                 alternateEquipment = slot;

@@ -53,6 +53,12 @@ namespace SevenUI.Tests
         // In the design canvas's pixels on its 1080-pixel-high screen.
         private const float DeckTolerance = 2f;
         private const float DeckCanvasHeight = 1080f;
+        // The badge's side as a share of the slot's (34 of 90), to within a tenth of the slot.
+        private const float BadgeShare = 34f / 90f;
+        private const float BadgeShareTolerance = 0.04f;
+        // The next equipment's recharge, long enough to read the ring and seconds, and the most a grey icon's red may be.
+        private const float RechargeSeconds = 30f;
+        private const float RechargeGreyMax = 0.9f;
         // Enough lone allies past the compact rows to need the more row, whatever the room above the chat.
         private const int MaxOverflowPairs = 20;
         private const int GroupedDroneCount = 3;
@@ -549,11 +555,11 @@ namespace SevenUI.Tests
 
         // Foreign Fruit with a Fuel Cell, so the slot shows its stock, and a Backup Magazine, so the secondary skill
         // shows its own, taken away at cleanup. Server methods; the runner is the host.
-        // With two Functional Couplers and an equipment in each of the three sets, the deck above the equipment slot
-        // shows the next one as the game's own (hidden) alternate slot does and the one after it fainter and higher,
-        // right-aligned over the slot and on the screen, with the chevron between the next icon and the slot and the
-        // player's Interact and Equipment keys to its left. Swapping plays the trade and moves the deck down a place,
-        // the equipment that was in use going to the back; with the panels off the game's slot shows again.
+        // With two Functional Couplers and an equipment in each of the three sets, the deck shows inside the equipment
+        // slot: three pips with the one in use filled, the player's Interact and Equipment keys top right, and the next
+        // equipment, as the game's own (hidden) alternate slot shows it, in a round badge bottom left. While it
+        // recharges the badge's icon is grey with its seconds and its ring fills. Swapping plays the trade and the
+        // badge shows the one after; with the panels off the game's slot shows again.
         private static IEnumerator NextEquipmentDeckSwaps(Harness h)
         {
             EquipmentDef[] held = { RoR2Content.Equipment.Fruit, RoR2Content.Equipment.Blackhole, RoR2Content.Equipment.CommandMissile };
@@ -565,26 +571,40 @@ namespace SevenUI.Tests
             EquipmentIcon alternate = hud.equipmentIcons.FirstOrDefault(icon => icon && icon.displayAlternateEquipment);
             if (!main || !alternate) throw h.Fail("the HUD has no alternate equipment slot");
             // Fruit in use; the Cube next, then the Missile Launcher.
-            yield return h.Until(() => DeckProblem(h, main, alternate, held[2]) == null,
-                () => $"{DeckProblem(h, main, alternate, held[2])} {h.Diagnosis()}");
+            yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null,
+                () => $"{DeckProblem(h, main, alternate, held.Length)} {h.Diagnosis()}");
             yield return h.Screenshot("deck");
+            Texture cubeBadge = Badge(h).texture;
+
+            // The Cube recharging: its badge icon grey with the seconds left, the ring filling.
+            EquipmentLocation nextPlace = inventory.activeEquipmentLocation;
+            nextPlace.set = (uint)((nextPlace.set + 1) % inventory.accessibleEquipmentSetCount);
+            inventory.SetEquipment(new EquipmentState(held[1].equipmentIndex, Run.FixedTimeStamp.now + RechargeSeconds, 0), in nextPlace);
+            yield return h.Until(() => RechargeProblem(h, alternate) == null,
+                () => $"{RechargeProblem(h, alternate)} {h.Diagnosis()}");
+            yield return h.Screenshot("deck_recharging");
+            // Ready again: SetEquipmentIndex with the same equipment changes nothing, so the state is set whole.
+            inventory.SetEquipment(new EquipmentState(held[1].equipmentIndex, Run.FixedTimeStamp.now, 1), in nextPlace);
+            yield return h.Until(() => h.FindUnderHud(EquipmentDeck.Name).Find(EquipmentDeck.BadgeName + "/" + EquipmentDeck.ProgressName) is Transform ring &&
+                                       !ring.gameObject.activeSelf,
+                "the ring gone once the Cube is ready");
 
             inventory.DispatchSwitchToNextEquipmentInSet();
             yield return h.Until(() => h.FindUnderHud(EquipmentDeck.SwapName) is Transform swap && swap.gameObject.activeSelf,
                 "the swap playing");
             yield return h.Screenshot("swapping");
             // The Cube in use; the Missile Launcher next, then the Fruit.
-            yield return h.Until(() => DeckProblem(h, main, alternate, held[0]) == null &&
+            yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null && Badge(h).texture != cubeBadge &&
                                        !h.FindUnderHud(EquipmentDeck.SwapName).gameObject.activeSelf,
-                () => $"after the swap, {DeckProblem(h, main, alternate, held[0]) ?? "the swap still plays"} {h.Diagnosis()}");
+                () => $"after the swap, {DeckProblem(h, main, alternate, held.Length) ?? (Badge(h).texture == cubeBadge ? "the badge still shows the Cube" : "the swap still plays")} {h.Diagnosis()}");
 
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, false);
             yield return h.Until(() => !h.FindUnderHud(EquipmentDeck.Name) &&
                                        (!alternate.GetComponent<CanvasGroup>() || alternate.GetComponent<CanvasGroup>().alpha >= 1f),
                 () => $"with the panels off, the deck is still there or the game's slot hidden {h.Diagnosis()}");
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
-            yield return h.Until(() => DeckProblem(h, main, alternate, held[0]) == null,
-                () => $"with the panels back on, {DeckProblem(h, main, alternate, held[0])} {h.Diagnosis()}");
+            yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null,
+                () => $"with the panels back on, {DeckProblem(h, main, alternate, held.Length)} {h.Diagnosis()}");
 
             h.SetConfig(SevenUIPlugin.Settings.EquipmentDeck, false);
             yield return null;
@@ -592,8 +612,8 @@ namespace SevenUI.Tests
                                        (!alternate.GetComponent<CanvasGroup>() || alternate.GetComponent<CanvasGroup>().alpha >= 1f),
                 () => $"with EquipmentDeck off, the deck is still there or the game's slot hidden {h.Diagnosis()}");
             h.SetConfig(SevenUIPlugin.Settings.EquipmentDeck, true);
-            yield return h.Until(() => DeckProblem(h, main, alternate, held[0]) == null,
-                () => $"with EquipmentDeck back on, {DeckProblem(h, main, alternate, held[0])} {h.Diagnosis()}");
+            yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null,
+                () => $"with EquipmentDeck back on, {DeckProblem(h, main, alternate, held.Length)} {h.Diagnosis()}");
         }
 
         // Gives two Functional Couplers and puts the equipment in the active slot and the sets after it, so the deck shows
@@ -635,8 +655,9 @@ namespace SevenUI.Tests
             }
         }
 
-        // As Operator (DroneTech in code), whose queue of drones hangs over the utility area: the deck's "E + Q" keys end
-        // clear of every drone slot, under the defaults and each combination of tight margins and the level HUD (H9).
+        // As Operator (DroneTech in code), whose queue of drones hangs over the utility area: the deck's "E+Q" keys, inside
+        // the equipment slot's top right corner, end clear of every drone slot, under the defaults and each combination
+        // of tight margins and the level HUD.
         private static IEnumerator DeckKeysClearOfDrones(Harness h)
         {
             yield return ScreenshotScenarios.TurnInto(h, GameNames.DroneTech);
@@ -647,7 +668,7 @@ namespace SevenUI.Tests
         }
 
         // As Drifter with something in her bag, whose card hangs over the utility area: the deck's keys end clear of the
-        // card (H9).
+        // card.
         private static IEnumerator DeckKeysClearOfBag(Harness h)
         {
             yield return ScreenshotScenarios.TurnInto(h, GameNames.Drifter);
@@ -750,49 +771,96 @@ namespace SevenUI.Tests
             if (overlaps.Count > 0) throw h.Fail($"the deck's keys overlap {what}: {string.Join(", ", overlaps)}");
         }
 
-        // Null when the deck shows the alternate slot's icon next and the given equipment fainter behind it, both
-        // right-aligned over the main slot, rising, and on the screen, with the chevron in the gap under the next icon
-        // and three key labels ("Interact", "+", "Equipment") ending left of it.
-        private static string DeckProblem(Harness h, EquipmentIcon main, EquipmentIcon alternate, EquipmentDef behind)
+        private static RawImage Badge(Harness h) =>
+            h.FindUnderHud(EquipmentDeck.Name)?.Find(EquipmentDeck.BadgeName + "/Face/" + EquipmentDeck.IconName)?.GetComponent<RawImage>();
+
+        // Null when the badge is grey with the seconds left and its ring is on, filled partway or not at all.
+        private static string RechargeProblem(Harness h, EquipmentIcon alternate)
+        {
+            Transform badge = h.FindUnderHud(EquipmentDeck.Name)?.Find(EquipmentDeck.BadgeName);
+            RawImage icon = Badge(h);
+            if (!badge || !icon) return "no badge";
+            Transform seconds = badge.Find("Face/Cooldown");
+            TMP_Text text = seconds ? seconds.GetComponent<TMP_Text>() : null;
+            if (!text || !text.gameObject.activeInHierarchy || string.IsNullOrEmpty(text.text)) return "the badge shows no seconds left";
+            if (text.text != alternate.cooldownText.text) return $"the badge reads '{text.text}', the game's slot '{alternate.cooldownText.text}'";
+            if (icon.color.r > RechargeGreyMax || icon.color != alternate.iconImage.color) return $"the badge's icon {icon.color} isn't the game's grey {alternate.iconImage.color}";
+            Image ring = badge.Find(EquipmentDeck.ProgressName)?.GetComponent<Image>();
+            if (!ring || !ring.gameObject.activeInHierarchy) return "the ring isn't on while recharging";
+            if (ring.color != Palette.Equipment) return $"the ring is {ring.color}, not the equipment's orange";
+            if (ring.type != Image.Type.Filled || ring.fillAmount < 0f || ring.fillAmount >= 1f) return $"the ring's fill {ring.fillAmount:0.##} isn't partway";
+            return null;
+        }
+
+        // Null when the deck's parts all sit inside the equipment slot's square: the given number of pips, the first
+        // filled in the equipment's orange, the second outlined in the text's color and the rest dimmer; three key
+        // labels ("Interact", "+", "Equipment") in the top right corner; and a round badge in the bottom left whose
+        // icon is the alternate slot's.
+        private static string DeckProblem(Harness h, EquipmentIcon main, EquipmentIcon alternate, int pipCount)
         {
             Transform deck = h.FindUnderHud(EquipmentDeck.Name);
             if (!deck || !deck.gameObject.activeInHierarchy) return "no deck shows";
-            RawImage next = deck.Find(EquipmentDeck.IconName + 0)?.GetComponent<RawImage>();
-            RawImage after = deck.Find(EquipmentDeck.IconName + 1)?.GetComponent<RawImage>();
+            RawImage icon = Badge(h);
             if (!alternate.iconImage.texture) return "the game's alternate slot has no icon yet";
-            if (!next || next.texture != alternate.iconImage.texture) return "the next icon isn't the alternate slot's";
-            Texture expected = EquipmentIcons.Get(behind.equipmentIndex);
-            if (!after || !expected || after.texture != expected) return $"the icon behind isn't {behind.name}'s";
-            if (after.color.a >= next.color.a) return $"the icon behind ({after.color.a:0.##}) isn't fainter than the next ({next.color.a:0.##})";
+            if (!icon || icon.texture != alternate.iconImage.texture) return "the badge's icon isn't the alternate slot's";
 
             Camera camera = CanvasLayoutChecks.HudCamera(SevenUIChecks.HudRoot(h));
             Rect screen = CanvasLayoutChecks.ScreenOf(camera);
             float tolerance = DeckTolerance * screen.height / DeckCanvasHeight;
             Rect slot = CanvasLayoutChecks.OnScreen(camera, (RectTransform)main.displayRoot.transform);
-            Rect nextBox = CanvasLayoutChecks.OnScreen(camera, next.rectTransform);
-            Rect afterBox = CanvasLayoutChecks.OnScreen(camera, after.rectTransform);
-            if (Mathf.Abs(nextBox.xMax - slot.xMax) > tolerance) return $"the next icon ends at {nextBox.xMax:0}, not the slot's right edge {slot.xMax:0}";
-            if (nextBox.yMin <= slot.yMax) return $"the next icon {nextBox} isn't above the slot {slot}";
-            if (afterBox.yMin <= nextBox.yMin || Mathf.Abs(afterBox.xMax - nextBox.xMax) > tolerance) return $"the icon behind {afterBox} doesn't rise over the next {nextBox}";
-            if (!screen.Contains(afterBox.max) || !screen.Contains(nextBox.min)) return $"the deck runs off the screen {screen}";
+            Rect inside = Rect.MinMaxRect(slot.xMin - tolerance, slot.yMin - tolerance, slot.xMax + tolerance, slot.yMax + tolerance);
 
-            RectTransform arrow = deck.Find(EquipmentDeck.ArrowName) as RectTransform;
-            if (!arrow || !arrow.gameObject.activeInHierarchy) return "no chevron";
-            Rect arrowBox = CanvasLayoutChecks.OnScreen(camera, arrow);
-            if (arrowBox.center.x < nextBox.xMin || arrowBox.center.x > nextBox.xMax || arrowBox.center.y < slot.yMax || arrowBox.center.y > nextBox.yMin)
+            List<Image> pips = new List<Image>();
+            for (int i = 0; i < EquipmentDeck.PipCap; i++)
             {
-                return $"the chevron's middle {arrowBox.center} isn't in the gap between the slot {slot} and the next icon {nextBox}";
+                Image pip = deck.Find(EquipmentDeck.PipName + i)?.GetComponent<Image>();
+                if (pip && pip.gameObject.activeInHierarchy)
+                {
+                    pips.Add(pip);
+                }
             }
+            if (pips.Count != pipCount) return $"{pips.Count} pips show, not {pipCount}";
+            for (int i = 0; i < pips.Count; i++)
+            {
+                Rect box = CanvasLayoutChecks.OnScreen(camera, pips[i].rectTransform);
+                if (!Contains(inside, box)) return $"pip {i} {box} isn't inside the slot {slot}";
+                if (box.center.x > slot.center.x || box.center.y < slot.center.y) return $"pip {i} {box} isn't in the slot's top left";
+                if (i > 0 && box.center.x <= CanvasLayoutChecks.OnScreen(camera, pips[i - 1].rectTransform).center.x) return $"pip {i} isn't right of pip {i - 1}";
+            }
+            if (pips[0].color != Palette.Equipment || pips[0].sprite != FlatIcons.Disc) return "the first pip isn't filled in the equipment's orange";
+            if (pips[1].color != Palette.Text || pips[1].sprite != FlatIcons.PipRing) return "the second pip isn't outlined in the text's color";
+            for (int i = 2; i < pips.Count; i++)
+            {
+                if (pips[i].sprite != FlatIcons.PipRing || pips[i].color.a >= Palette.Text.a) return $"pip {i} isn't a dim outline";
+            }
+
+            Rect badge = CanvasLayoutChecks.OnScreen(camera, icon.rectTransform);
+            if (!Contains(inside, badge)) return $"the badge {badge} isn't inside the slot {slot}";
+            if (badge.center.x > slot.center.x || badge.center.y > slot.center.y) return $"the badge {badge} isn't in the slot's bottom left";
+            if (Mathf.Abs(badge.width - badge.height) > tolerance || Mathf.Abs(badge.width / slot.width - BadgeShare) > BadgeShareTolerance)
+            {
+                return $"the badge {badge} isn't a {BadgeShare:0.##} share of the slot's side {slot.width:0}";
+            }
+            if (!icon.GetComponentInParent<Mask>()) return "the badge's icon isn't clipped to its circle";
+
             RectTransform keys = deck.Find(EquipmentDeck.KeysName) as RectTransform;
-            TMP_Text[] labels = keys ? keys.GetComponentsInChildren<TMP_Text>() : new TMP_Text[0];
+            if (!keys || !keys.gameObject.activeInHierarchy) return "no keys";
+            TMP_Text[] labels = keys.GetComponentsInChildren<TMP_Text>();
             if (labels.Length != 3 || labels.Any(label => string.IsNullOrEmpty(label.text)) || labels[1].text != "+")
             {
                 return $"the keys read '{string.Join("', '", labels.Select(label => label.text))}'";
             }
-            Rect keysBox = CanvasLayoutChecks.OnScreen(camera, labels[2].rectTransform);
-            if (keysBox.xMax > nextBox.xMin) return $"the keys end at {keysBox.xMax:0}, over the next icon from {nextBox.xMin:0}";
+            foreach (TMP_Text label in labels)
+            {
+                Rect box = CanvasLayoutChecks.OnScreen(camera, label.rectTransform);
+                if (!Contains(inside, box)) return $"the key '{label.text}' {box} isn't inside the slot {slot}";
+                if (box.center.x < slot.center.x || box.center.y < slot.center.y) return $"the key '{label.text}' {box} isn't in the slot's top right";
+            }
             return null;
         }
+
+        private static bool Contains(Rect outer, Rect inner) =>
+            inner.xMin >= outer.xMin && inner.xMax <= outer.xMax && inner.yMin >= outer.yMin && inner.yMax <= outer.yMax;
 
         private static IEnumerator StocksInSlotCorners(Harness h)
         {
