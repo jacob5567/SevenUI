@@ -869,8 +869,7 @@ namespace SevenUI.Tests
         // The Shrine of Blood costs health, in the health's red.
         private static IEnumerator PromptStripHealth(Harness h)
         {
-            PurchaseInteraction shrine = null;
-            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.ShrineOfBlood}", found => shrine = found);
+            PurchaseInteraction shrine = h.SpawnPrefab<PurchaseInteraction>(GameNames.ShrineOfBlood);
             yield return h.StandBefore(shrine.gameObject);
             yield return h.ExpectPromptStrip(Palette.Debuff, "health");
         }
