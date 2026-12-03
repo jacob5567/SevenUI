@@ -43,6 +43,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "ally_portraits_kind_member_dies", Stages.TitanicPlains, KindMemberDies);
             yield return new Scenario(1, "ally_portraits_drone_scrapped", Stages.TitanicPlains, DroneScrapped);
             yield return new Scenario(1, "ally_portraits_players_stay_full", Stages.TitanicPlains, PlayersStayFull);
+            yield return new Scenario(1, "ally_portraits_player_card_name", Stages.TitanicPlains, PlayerCardName);
             yield return new Scenario(1, "ally_portraits_compact_barrier", Stages.TitanicPlains, CompactBarrier);
             yield return new Scenario(1, "ally_portraits_full_barrier_strip", Stages.TitanicPlains, FullBarrierStrip);
             yield return new Scenario(1, "ally_portraits_group_toggle", Stages.TitanicPlains, GroupToggle);
@@ -430,6 +431,52 @@ namespace SevenUI.Tests
             CheckPlayers(h, players, "crowded");
             if (FoldedSections(h) < 2) throw h.Fail($"crowded: {FoldedSections(h)} sections fold, not 2 or more {h.Diagnosis()}");
             trace.Finish();
+        }
+
+        // A Healing Drone's card is reused for a stand-in player once the drone is gone, as the game reuses its cards, and
+        // then the player dies. The card must show the player's name the whole time, with no drone name or tier badge left
+        // from the drone, and the mod must keep no tier name for it.
+        private static IEnumerator PlayerCardName(Harness h)
+        {
+            PluginConfig settings = SevenUIPlugin.Settings;
+            h.OnCleanup(() => h.SetConfig(settings.GroupAllyCards, true));
+            h.SetConfig(settings.GroupAllyCards, true);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.HealingDroneMaster, 1, drones);
+            yield return h.Wait(SettleSeconds);
+            AllyCardController droneCard = AllyCardChecks.Cards(h).FirstOrDefault(card => card.sourceMaster == drones[0]);
+            if (!droneCard) throw h.Fail($"the Healing Drone has no card {h.Diagnosis()}");
+            string droneName = Util.GetBestBodyName(drones[0].GetBody().gameObject);
+            if (!droneCard.nameLabel.text.Contains(droneName))
+            {
+                throw h.Fail($"the drone's card reads '{droneCard.nameLabel.text}', not its name '{droneName}'");
+            }
+            Allies.Remove(drones);
+            yield return h.Until(() => !drones[0], "the drone to be destroyed");
+            List<CharacterMaster> players = new List<CharacterMaster>();
+            yield return ScoreboardSetUp.AddPlayers(h, 1, 0, players, true);
+            yield return h.Wait(SettleSeconds);
+            h.Log($"[ally_portraits] the drone's card {(droneCard && droneCard.sourceMaster == players[0] ? "was" : "was not")} reused for the player");
+            CheckPlayerCardName(h, players[0], droneName, "player alive");
+            players[0].GetBody().healthComponent.Suicide();
+            yield return h.Until(() => !players[0].GetBody() || !players[0].GetBody().healthComponent.alive, "the stand-in's death");
+            yield return h.Wait(DeathStyleSeconds);
+            CheckPlayerCardName(h, players[0], droneName, "right after the player's death");
+            yield return h.Wait(SettleSeconds);
+            CheckPlayerCardName(h, players[0], droneName, "after the player's death settled");
+        }
+
+        // The card of the player shows the name the game gives them (their network user's), no drone's, and has no tier badge.
+        private static void CheckPlayerCardName(Harness h, CharacterMaster player, string droneName, string when)
+        {
+            AllyCardController card = AllyCardChecks.Cards(h).FirstOrDefault(found => found.sourceMaster == player);
+            if (!card) throw h.Fail($"{when}: the player has no card {h.Diagnosis()}");
+            string shown = card.nameLabel.text;
+            string expected = player.GetBody() ? Util.GetBestBodyName(player.GetBody().gameObject) : Util.GetBestMasterName(player);
+            if (shown.Contains(droneName)) throw h.Fail($"{when}: the player's card reads '{shown}', the drone's name");
+            if (expected != null && shown != expected) throw h.Fail($"{when}: the player's card reads '{shown}', not '{expected}'");
+            if (card.nameLabel.GetComponent<TierBadge>()) throw h.Fail($"{when}: the player's card still has a tier badge");
+            h.Log($"[ally_portraits] {when}: the player's card reads '{shown}'");
         }
 
         private static int FoldedSections(Harness h)
