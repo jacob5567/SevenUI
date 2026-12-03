@@ -1,8 +1,8 @@
 # Plan for the open Super Productivity tasks
 
-**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since; Phase K shipped as 1.10.1. Phase L is merged and waits for its release, 1.11.0. Phase N plans the panels found still in the game's look on 2026-11-24, and Phase O the three bugs added from 2026-11-24 to 2026-11-30, which run after L. Phase G has not started.
+**Status (2026-11-24):** Phases A to F shipped in 1.5.0 to 1.8.0, except three tasks that were not addressed: B4 and C2 were never started, and F2 was split off. Each table's Status column says which; the three went into Phases H to J. D3 and F1 shipped without the C2 and B4 they were planned to follow. Phases H, I and J shipped as 1.8.1, 1.9.0 and 1.10.0. Phases K to M plan the five tasks added since; Phase K shipped as 1.10.1. Phase L is merged and waits for its release, 1.11.0. Phase N plans the panels found still in the game's look on 2026-11-24, and Phase O the five bugs added from 2026-11-24 to 2026-12-02, which run after L. Phase G has not started.
 
-This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M); and two added on 2026-11-24 for the panels still in the game's look (Phase N); and three bugs added from 2026-11-24 to 2026-11-30 (Phase O). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both), 36 for K to M, 16 for N and 13 for O.
+This plan orders the open tasks in the SevenUI project in Super Productivity: 23 as of 2026-11-15 (Phases A to G), and the ten added on 2026-11-20 with what A to G left open and four older bugs (Phases H to J); and five added from 2026-11-21 to 2026-11-22 (Phases K to M); and two added on 2026-11-24 for the panels still in the game's look (Phase N); and five bugs added from 2026-11-24 to 2026-12-02 (Phase O). Each task's notes there hold the detail: repro, design and scope. This file only adds the order, the reasons for it and what each task depends on. Task titles are shortened; estimates are the ones in Super Productivity and total about 170 hours for Phases A to G, 64 for H to J (H10 and H11 are B4 and C2, counted in both), 36 for K to M, 16 for N and 18 for O.
 
 ## Why this order
 
@@ -288,22 +288,26 @@ Found on 2026-11-24, when Jacob asked for other dialogs like the CHEF's. The pic
 
 ## Tasks added after 1.10.1 (Phase O)
 
-Three bugs were triaged on 2026-12-02. They run right after Phase L, before M and N, as bugs come before features.
+Three bugs were triaged on 2026-12-02, and two more, seen as a client of a modded host, were filed the same day (O4, O5). They run right after Phase L, before M and N, as bugs come before features.
 
-### Phase O: bugs (13 h)
+### Phase O: bugs (18 h)
 
 | # | Task | Est. | Depends on |
 |---|---|---|---|
 | O1 | Barrier on full-size ally cards is the player bar's height, not its share | 3 h | none |
 | O2 | Equal spacing between Karma's dashes | 2 h | none |
 | O3 | The Functional Coupler's deck moves inside the equipment slot | 8 h | none |
+| O4 | A player's ally card shows a drone's name | 3 h | O1 |
+| O5 | The dialog band stays after "the host has ended the game" | 2 h | none |
 
 - O1: the flat styles' barrier is `FlatSprite.TopStrip`, a sliced sprite whose 6 px top border stays that tall on any bar (`FlatHealthStyles.StripBar`), and the ally cards share the player bar's styles. Size the ally card's strip to the share it has on the player bar, by the barrier image's `pixelsPerUnitMultiplier` if the game leaves it alone, else a style copy switched as `SetCompact` does.
 - O2: `KarmaRow.Layout` places the dashes at fractional pixels, so the 2 px gaps draw as 1 to 3. Lay them out on whole screen pixels, as the shared ally bar's segments are.
 - O3: the game's 1.5.1 moved the survivor displays over the skills (Seeker's Tranquility count, Operator's queue), which may now meet the deck above the equipment slot. Jacob chose a redesign on 2026-12-02 (design D3, "SevenUI Functional Coupler in the equipment slot"; the task's notes have the sizes): the deck moves inside the slot, with a pip per equipment along the top left, the swap keys at the top right and the next equipment in a round badge at the bottom left, with a cooldown ring. Nothing hangs over the utility area any more. Open: a cap on the pips, and the swap animation. Check the original overlap as Seeker and Operator before and after.
+- O4: seen as a client of a modded host (Jacob's screenshot, 2026-12-02): another player's full-size card read "Healing Drone". Guess: the game reuses ally cards and renames one only when its ally changes and has a body, while `AllyCardsStyler.ShowTier` writes drone names and never writes a player's back, so a drone's card reused for a player with no body (dead, or not yet synced on a client) keeps the drone's name. Branches from O1, which edits `AllyCardsStyler` too.
+- O5: seen as a client of a modded host: the dialog's dark band stayed on screen until restart after the host-ended dialog. `DialogBoxStyler.AddBand` puts the band on the root canvas, outside the dialog, and `Forget` never destroys it when the game destroys the dialog; most dialogs' root canvas dies with them, which hid it.
 
-**Tests:** `ally_portraits` and `panels`, then the full run. O1: a full-size ally card given barrier, its strip's height over its bar's within a pixel of the player bar's. O2: with Karma on, every gap between dashes the same number of screen pixels. O3: `next_equipment_deck_swaps` and `equipment_deck_keys_clear_of_drones` adapted: every part of the deck inside the slot's rect, the pips' count and fill, the badge showing the next equipment, the ring and grey while recharging, and the game's alternate slot back with `FlatPanels` off.
-**Manual check:** an ally card with barrier beside the player bar (O1); the Karma row at 1440p and 1080p (O2); swapping with a Coupler as Seeker and Operator, and MUL-T's Retool (O3).
+**Tests:** `ally_portraits` and `panels` (which holds the dialog scenarios), then the full run. O1: a full-size ally card given barrier, its strip's height over its bar's within a pixel of the player bar's. O2: with Karma on, every gap between dashes the same number of screen pixels. O3: `next_equipment_deck_swaps` and `equipment_deck_keys_clear_of_drones` adapted: every part of the deck inside the slot's rect, the pips' count and fill, the badge showing the next equipment, the ring and grey while recharging, and the game's alternate slot back with `FlatPanels` off. O4: a drone's card reused for a stand-in player with no body shows the player's name (host-side; a client-only cause can't be tested). O5: a dialog on a canvas that outlives it, destroyed, leaves no band.
+**Manual check:** an ally card with barrier beside the player bar (O1); the Karma row at 1440p and 1080p (O2); swapping with a Coupler as Seeker and Operator, and MUL-T's Retool (O3); as a client of a modded host, a teammate dying with drones changing hands (O4), and the host ending the run, then rejoining (O5).
 
 **Release point:** a feature release, 1.12.0, since O3 changes how the deck looks. Then Phase M.
 
