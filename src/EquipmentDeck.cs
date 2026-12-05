@@ -168,12 +168,9 @@ namespace SevenUI
                 StartSwap();
             }
 
-            bool any = false;
-            foreach (EquipmentIndex index in queue)
-            {
-                any |= index != EquipmentIndex.None;
-            }
-            bool shown = alternate.displayRoot && alternate.displayRoot.activeSelf && any;
+            // Shown whenever the game shows its alternate slot: with two sets or slots, even when the next is empty, so
+            // the keys and pips stay and the badge is an empty disc.
+            bool shown = alternate.displayRoot && alternate.displayRoot.activeSelf;
             if (deck.activeSelf != shown)
             {
                 deck.SetActive(shown);
