@@ -1,7 +1,7 @@
 ## Unreleased
 
 - A player's ally card no longer keeps a drone's name or tier badge when the game reuses the drone's card for the player, with or without a body.
-- With a Functional Coupler, the equipment you can switch to shows inside the equipment slot instead of above it: a pip for each equipment (the one in use filled), your swap keys in the top right corner and the next equipment in a round badge in the bottom left, with a ring that fills while it recharges. The icons fading behind it and the arrow are gone, and nothing hangs over Operator's drone queue or Drifter's bag display any more.
+- With a Functional Coupler, the equipment you can switch to shows inside the equipment slot instead of above it: a pip for each set (the one in use filled, moving along as you switch), your swap keys in the top right corner and the next equipment in a round badge in the bottom left, with a ring that fills while it recharges. The icons fading behind it and the arrow are gone, and nothing hangs over Operator's drone queue or Drifter's bag display any more.
 
 ## 1.10.1
 
