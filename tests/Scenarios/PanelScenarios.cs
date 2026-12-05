@@ -86,6 +86,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "ally_cards_not_grouped", Stages.TitanicPlains, AllyCardsNotGrouped);
             yield return new Scenario(1, "hud_lean_kept", Stages.TitanicPlains, HudLeanKept);
             yield return new Scenario(1, "next_equipment_deck_swaps", Stages.TitanicPlains, NextEquipmentDeckSwaps);
+            yield return new Scenario(1, "equipment_deck_shows_with_empty_next", Stages.TitanicPlains, DeckShowsWithEmptyNext);
             yield return new Scenario(1, "equipment_deck_keys_clear_of_drones", Stages.TitanicPlains, DeckKeysClearOfDrones);
             yield return new Scenario(1, "equipment_deck_keys_clear_of_bag", Stages.TitanicPlains, DeckKeysClearOfBag);
             yield return new Scenario(1, "ntormat_pages_follow_key_item", Stages.TitanicPlains, NtormatPagesFollowKeyItem);
@@ -651,6 +652,54 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.EquipmentDeck, true);
             yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null,
                 () => $"with EquipmentDeck back on, {DeckProblem(h, main, alternate, held.Length)} {h.Diagnosis()}");
+        }
+
+        // With Couplers but one equipment, in the set in use, and the other sets empty, the deck still shows, as the
+        // game's alternate slot does: its keys and a pip per set, and the badge an empty disc.
+        private static IEnumerator DeckShowsWithEmptyNext(Harness h)
+        {
+            yield return GiveDeck(h, new[] { RoR2Content.Equipment.Fruit });
+            Inventory inventory = Harness.LocalBody.inventory;
+            int sets = inventory.accessibleEquipmentSetCount;
+            EquipmentLocation active = inventory.activeEquipmentLocation;
+            for (int k = 1; k < sets; k++)
+            {
+                EquipmentLocation place = active;
+                place.set = (uint)((active.set + k) % sets);
+                EquipmentIndex before = inventory.GetEquipment(in place).equipmentIndex;
+                h.OnCleanup(() =>
+                {
+                    if (inventory)
+                    {
+                        inventory.SetEquipmentIndex(before, in place);
+                    }
+                });
+                inventory.SetEquipmentIndex(EquipmentIndex.None, in place);
+            }
+            yield return h.Until(() => EmptyNextProblem(h, sets) == null, () => $"{EmptyNextProblem(h, sets)} {h.Diagnosis()}");
+            yield return h.Screenshot("deck_empty_next");
+        }
+
+        private static string EmptyNextProblem(Harness h, int sets)
+        {
+            Transform deck = h.FindUnderHud(EquipmentDeck.Name);
+            if (!deck || !deck.gameObject.activeInHierarchy) return "no deck shows";
+            Transform keys = deck.Find(EquipmentDeck.KeysName);
+            if (!keys || !keys.gameObject.activeInHierarchy) return "no keys";
+            int pips = 0;
+            for (int i = 0; i < EquipmentDeck.PipCap; i++)
+            {
+                Transform pip = deck.Find(EquipmentDeck.PipName + i);
+                if (pip && pip.gameObject.activeInHierarchy)
+                {
+                    pips++;
+                }
+            }
+            if (pips != Mathf.Min(sets, EquipmentDeck.PipCap)) return $"{pips} pips show, not {sets}";
+            RawImage icon = Badge(h);
+            if (!icon || !icon.gameObject.activeInHierarchy) return "no badge";
+            if (icon.color.a > 0f) return "the badge shows an icon with nothing next";
+            return null;
         }
 
         // Gives two Functional Couplers and puts the equipment in the active slot and the sets after it, so the deck shows
