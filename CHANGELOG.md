@@ -1,7 +1,15 @@
-## Unreleased
+## 1.11.0
 
-- A player's ally card no longer keeps a drone's name or tier badge when the game reuses the drone's card for the player, with or without a body.
+- The Wandering CHEF's crafting dialog is restyled like the item pickers: the two ingredients and the result as cards in a row ("Uses 1 of your 2" under each ingredient), your items as a scrolling grid of slots, the hovered item's details, and Cancel and Confirm at the bottom. It keeps the game's window size, so RecipeHelper's sidebars still fit beside it.
+- Both scrappers' grids use slightly smaller slots, ten to a row, centered in the panel, and the hover outline of a slot at the grid's edge is no longer cut off.
 - With a Functional Coupler, the equipment you can switch to shows inside the equipment slot instead of above it: a pip for each set (the one in use filled, moving along as you switch), your swap keys in the top right corner and the next equipment in a round badge in the bottom left, with a ring that fills while it recharges. The icons fading behind it and the arrow are gone, and nothing hangs over Operator's drone queue or Drifter's bag display any more.
+- The barrier on a full-size ally card covers the same share of its bar as the barrier on your own health bar, instead of the same height.
+- The gaps between Karma's dashes are all the same width.
+- A player's ally card no longer keeps a drone's name or tier badge when the game reuses the drone's card for the player.
+- A dialog's dark band no longer stays on screen after the game drops the dialog, such as when the host ends the game.
+- The pause menu's "NEW" logbook badge uses Barlow like the rest of the menu.
+- The trials' countdown bar no longer sits full when a trial has more time than the game's usual allotment.
+- The inventory and sprint buttons close the gap when there's no key item, as the game now does.
 
 ## 1.10.1
 
