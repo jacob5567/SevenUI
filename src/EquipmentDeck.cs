@@ -9,7 +9,7 @@ namespace SevenUI
 {
     // The equipment a Functional Coupler's swap (Interact + Equipment) or MUL-T's Retool switches to, drawn inside the
     // equipment slot's square so nothing hangs above it: the equipment in use keeps the whole slot; a pip top left for
-    // each equipment in the order the swap reaches them (in use filled, the next outlined, the rest dim); for a
+    // each set in the game's order (the one in use filled, so it steps along, the next outlined, the rest dim); for a
     // Coupler's swap, the player's own "E+Q" top right; and the next equipment in a round badge bottom left, grey with
     // its seconds and a ring filling as it recharges. The game draws only the next one, in a slot of its own right of the
     // equipment slot, which the tight margins put off the screen. That slot keeps running, invisible, and the badge
@@ -55,6 +55,14 @@ namespace SevenUI
         private readonly GameObject deck;
         private readonly GameObject keys;
         private readonly Image[] pips = new Image[PipCap];
+        private readonly PipRole[] pipRoles = new PipRole[PipCap];
+
+        private enum PipRole
+        {
+            InUse,
+            Next,
+            Later,
+        }
         private readonly RawImage badgeIcon;
         private readonly Image progress;
         private readonly TMP_Text cooldown;
@@ -181,17 +189,40 @@ namespace SevenUI
             {
                 keys.SetActive(sets);
             }
-            int count = Mathf.Min(queue.Count + 1, PipCap);
-            for (int i = 0; i < PipCap; i++)
-            {
-                bool pip = i < count;
-                if (pips[i].gameObject.activeSelf != pip)
-                {
-                    pips[i].gameObject.SetActive(pip);
-                }
-            }
+            ShowPips(now, at);
             ShowBadge(now, Animate());
             lastNext = badgeIcon.texture;
+        }
+
+        // A pip per set (or per MUL-T slot), in the game's order, so the filled one steps along as you swap and wraps
+        // back to the first. Past PipCap, the pips show a window that keeps the one in use and, where it fits, the next.
+        private void ShowPips(Inventory now, EquipmentLocation at)
+        {
+            int total = queue.Count + 1;
+            int active = 0;
+            if (now)
+            {
+                active = (int)(now.accessibleEquipmentSetCount > 1 ? at.set : at.slot);
+            }
+            active = Mathf.Clamp(active, 0, total - 1);
+            int next = (active + 1) % total;
+            int first = Mathf.Clamp(active + 2 - PipCap, 0, Mathf.Max(0, total - PipCap));
+            for (int i = 0; i < PipCap; i++)
+            {
+                int place = first + i;
+                bool shown = place < total;
+                if (pips[i].gameObject.activeSelf != shown)
+                {
+                    pips[i].gameObject.SetActive(shown);
+                }
+                if (!shown) continue;
+                PipRole role = place == active ? PipRole.InUse : place == next ? PipRole.Next : PipRole.Later;
+                if (pipRoles[i] != role)
+                {
+                    pipRoles[i] = role;
+                    ColorPip(pips[i], role);
+                }
+            }
         }
 
         // In the order the swap reaches them: the active slot's other equipment sets, or with MUL-T's two slots and no
@@ -314,18 +345,26 @@ namespace SevenUI
             SetAnchors(badge, BadgeShare(BadgeInset), BadgeShare(BadgeInset + BadgeSize));
         }
 
-        // Pip i, from the top left: the equipment in use filled in the equipment's orange, the next outlined in the
-        // text's color, the rest outlined dim.
-        private static Image AddPip(RectTransform root, int i)
+        // The equipment in use filled in the equipment's orange, the next outlined in the text's color, the rest
+        // outlined dim.
+        private static void ColorPip(Image pip, PipRole role)
         {
-            float left = PipLeft + PipStep * i;
-            Color color = i == 0 ? Palette.Equipment : Palette.Text;
-            if (i > 1)
+            Color color = role == PipRole.InUse ? Palette.Equipment : Palette.Text;
+            if (role == PipRole.Later)
             {
                 color.a = DimPipAlpha;
             }
-            Image pip = UiFactory.NewImage(PipName + i, root, color);
-            pip.sprite = i == 0 ? FlatIcons.Disc : FlatIcons.PipRing;
+            pip.color = color;
+            pip.sprite = role == PipRole.InUse ? FlatIcons.Disc : FlatIcons.PipRing;
+        }
+
+        // Pip i, from the top left, colored as the first in use until the deck first updates.
+        private Image AddPip(RectTransform root, int i)
+        {
+            float left = PipLeft + PipStep * i;
+            Image pip = UiFactory.NewImage(PipName + i, root, Palette.Text);
+            pipRoles[i] = i == 0 ? PipRole.InUse : i == 1 ? PipRole.Next : PipRole.Later;
+            ColorPip(pip, pipRoles[i]);
             SetAnchors(pip.rectTransform, new Vector2(left, SlotPixels - PipTop - PipSize) / SlotPixels,
                 new Vector2(left + PipSize, SlotPixels - PipTop) / SlotPixels);
             return pip;

@@ -594,10 +594,11 @@ namespace SevenUI.Tests
         // Foreign Fruit with a Fuel Cell, so the slot shows its stock, and a Backup Magazine, so the secondary skill
         // shows its own, taken away at cleanup. Server methods; the runner is the host.
         // With two Functional Couplers and an equipment in each of the three sets, the deck shows inside the equipment
-        // slot: three pips with the one in use filled, the player's Interact and Equipment keys top right, and the next
-        // equipment, as the game's own (hidden) alternate slot shows it, in a round badge bottom left. While it
-        // recharges the badge's icon is grey with its seconds and its ring fills. Swapping plays the trade and the
-        // badge shows the one after; with the panels off the game's slot shows again.
+        // slot: three pips, one per set, with the set in use filled, the player's Interact and Equipment keys top right,
+        // and the next equipment, as the game's own (hidden) alternate slot shows it, in a round badge bottom left.
+        // While it recharges the badge's icon is grey with its seconds and its ring fills. Swapping plays the trade,
+        // moves the filled pip one right and the badge shows the one after; with the panels off the game's slot shows
+        // again.
         private static IEnumerator NextEquipmentDeckSwaps(Harness h)
         {
             EquipmentDef[] held = { RoR2Content.Equipment.Fruit, RoR2Content.Equipment.Blackhole, RoR2Content.Equipment.CommandMissile };
@@ -631,7 +632,7 @@ namespace SevenUI.Tests
             yield return h.Until(() => h.FindUnderHud(EquipmentDeck.SwapName) is Transform swap && swap.gameObject.activeSelf,
                 "the swap playing");
             yield return h.Screenshot("swapping");
-            // The Cube in use; the Missile Launcher next, then the Fruit.
+            // The Cube in use, so the filled pip has moved one right; the Missile Launcher next, then the Fruit.
             yield return h.Until(() => DeckProblem(h, main, alternate, held.Length) == null && Badge(h).texture != cubeBadge &&
                                        !h.FindUnderHud(EquipmentDeck.SwapName).gameObject.activeSelf,
                 () => $"after the swap, {DeckProblem(h, main, alternate, held.Length) ?? (Badge(h).texture == cubeBadge ? "the badge still shows the Cube" : "the swap still plays")} {h.Diagnosis()}");
@@ -913,11 +914,23 @@ namespace SevenUI.Tests
                 if (box.center.x > slot.center.x || box.center.y < slot.center.y) return $"pip {i} {box} isn't in the slot's top left";
                 if (i > 0 && box.center.x <= CanvasLayoutChecks.OnScreen(camera, pips[i - 1].rectTransform).center.x) return $"pip {i} isn't right of pip {i - 1}";
             }
-            if (pips[0].color != Palette.Equipment || pips[0].sprite != FlatIcons.Disc) return "the first pip isn't filled in the equipment's orange";
-            if (pips[1].color != Palette.Text || pips[1].sprite != FlatIcons.PipRing) return "the second pip isn't outlined in the text's color";
-            for (int i = 2; i < pips.Count; i++)
+            // A pip per set in the game's order: the set in use filled, the one after it outlined, wrapping.
+            int active = (int)Harness.LocalBody.inventory.activeEquipmentLocation.set;
+            int next = (active + 1) % pips.Count;
+            for (int i = 0; i < pips.Count; i++)
             {
-                if (pips[i].sprite != FlatIcons.PipRing || pips[i].color.a >= Palette.Text.a) return $"pip {i} isn't a dim outline";
+                if (i == active)
+                {
+                    if (pips[i].color != Palette.Equipment || pips[i].sprite != FlatIcons.Disc) return $"pip {i}, the set in use, isn't filled in the equipment's orange";
+                }
+                else if (i == next)
+                {
+                    if (pips[i].color != Palette.Text || pips[i].sprite != FlatIcons.PipRing) return $"pip {i}, the next set, isn't outlined in the text's color";
+                }
+                else if (pips[i].sprite != FlatIcons.PipRing || pips[i].color.a >= Palette.Text.a)
+                {
+                    return $"pip {i} isn't a dim outline";
+                }
             }
 
             Rect badge = CanvasLayoutChecks.OnScreen(camera, icon.rectTransform);
