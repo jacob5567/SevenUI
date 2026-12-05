@@ -26,8 +26,9 @@ namespace SevenUI
             new Dictionary<HealthBarStyle, HealthBarStyle>();
         private static readonly HashSet<HealthBarStyle> Flat = new HashSet<HealthBarStyle>();
 
-        // Gives the bar flat copies of its styles, and records how to put the originals back.
-        public static void Apply(HealthBar bar, StyleRecorder recorder)
+        // Gives the bar flat copies of its styles, and records how to put the originals back. A bar shorter than the
+        // player's passes the player's as sameStripAs, so its barrier strip is the same share of its height.
+        public static void Apply(HealthBar bar, StyleRecorder recorder, HealthBar sameStripAs = null)
         {
             if (!bar || !bar._style || Flat.Contains(bar._style)) return;
             HealthBarStyle style = bar._style;
@@ -37,6 +38,13 @@ namespace SevenUI
             ProtectionStripes stripes = bar.gameObject.AddComponent<ProtectionStripes>();
             stripes.Bar = bar;
             recorder.Add(stripes);
+            if (sameStripAs && sameStripAs != bar)
+            {
+                BarrierStripScale scale = bar.gameObject.AddComponent<BarrierStripScale>();
+                scale.Bar = bar;
+                scale.Reference = sameStripAs;
+                recorder.Add(scale);
+            }
             recorder.OnRestore(() =>
             {
                 if (!bar) return;

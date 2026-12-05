@@ -13,7 +13,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/jacob5
 - **Health:** the barrier as a gold strip along the top, curses and one-shot protection as stripes, and the numbers as text.
 - **Run info:** the timer, difficulty or Eclipse level, stage, Karma and artifacts in one panel.
 - **Items, buffs and skills:** dark slots with tier colors, and a cooldown cover that shrinks as a skill recharges. Bandit's Desperado stacks show above the special slot as the buff's icon and the count.
-- **Functional Coupler:** the equipment you can switch to shows above the equipment slot, next first with your keys, the rest fading behind it.
+- **Functional Coupler:** the equipment you can switch to shows inside the equipment slot: a pip for each set (the one in use filled, moving along as you switch), your swap keys top right and the next equipment in a round badge bottom left.
 - **Prompts and notifications:** keycaps, with a strip in the color of the cost or the item's tier.
 - **Ally cards:** a drone's name is in its tier's color, with a small "T2" badge from tier 2. Allies of one kind share a card, "Gunner Drone ×8", with a bar segment for each, and the cards stay clear of the chat: when they would reach it, the cards of single allies shrink to one-line rows, and if that is still too tall, the last allies' cards fold into a "+N more" row with an icon for each kind it holds. Other players' cards stay full size at the top and are never folded; their allies' cards sit indented under them, as in the game, and fold into a "+N more" row of their own.
 - **Scoreboard:** a row or a tab per player, with item counts per tier and the items at full size sorted by tier. The item or equipment you point at is described in a panel docked on the board, with who else holds it. The game's inspect panel under it, for what you stand beside, matches, with LookingGlass's item stats in a column. Under each player's name, their drones and other allies: up to four kinds' portraits stacked and a count, which opens their allies in a panel under the board when clicked, a tile per kind with its count and each ally's health. Pointing at a drone's tile shows what the drone does, as when you buy one (with LookingGlass, its skill description, as on LookingGlass's ally cards), with its command when you play Operator.
@@ -33,7 +33,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/jacob5
 
 ![A crowded scoreboard collapsed to your tab](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/scoreboard-crowded.jpg)
 
-![The equipment a Functional Coupler holds, above the equipment slot](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/equipment-deck.jpg)
+![The equipment a Functional Coupler holds, shown in the equipment slot](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/equipment-deck.jpg)
 
 ![An item picker](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/picker.jpg)
 
@@ -55,7 +55,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `FlatPanels` | true | The flat look: panels, bars, slots, scoreboard, tooltips, pickers, countdown panels, the pause menu and dialog boxes. Off brings back the game's look. |
 | `TightMargins` | true | Keep the HUD near the screen's edges, as on SevenUI's design. Only with `FlatPanels` on. |
 | `ScoreboardBesideRunInfo` | true | Place the scoreboard near the top of the screen, beside the run info. Only with `FlatPanels` on. |
-| `EquipmentDeck` | true | Show the next equipment as a deck of icons above the equipment slot with a Functional Coupler. Off shows no deck. Only with `FlatPanels` on. |
+| `EquipmentDeck` | true | Show the equipment you can switch to inside the equipment slot with a Functional Coupler: pips, swap keys and the next equipment in a round badge. Off shows only the slot. Only with `FlatPanels` on. |
 | `RestyleItemPickers` | true | Restyle the panels where you pick an item, such as Command and Void Potentials. Off keeps the game's look for them. Only with `FlatPanels` on. |
 | `CompactAllyCards` | true | Shrink the ally cards to compact rows, and fold the ones that don't fit above the chat into "+N more". Other players' cards are never shrunk or folded. Off keeps the cards at full size, never folded. Only with `FlatPanels` on. |
 | `GroupAllyCards` | true | Group allies of one kind into a single card with a count and a health segment each. Off shows one card per ally, as the game has it. Only with `FlatPanels` on. |

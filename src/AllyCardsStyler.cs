@@ -50,9 +50,9 @@ namespace SevenUI
         private readonly List<(RectTransform Rect, float Y)> places = new List<(RectTransform, float)>();
         private readonly Dictionary<AllyCardController, AllyCompactCard> looks = new Dictionary<AllyCardController, AllyCompactCard>();
         private readonly Dictionary<AllyCardController, AllyKindParts> shared = new Dictionary<AllyCardController, AllyKindParts>();
-        // Each drone card's name as last written (DroneTier), with what it was built from.
-        private readonly Dictionary<AllyCardController, (CharacterBody Body, int Upgrades, string Text)> tierNames =
-            new Dictionary<AllyCardController, (CharacterBody, int, string)>();
+        // Each drone card's name as last written (DroneTier), with the ally and body it was built from.
+        private readonly Dictionary<AllyCardController, (CharacterMaster Master, CharacterBody Body, int Upgrades, string Text)> tierNames =
+            new Dictionary<AllyCardController, (CharacterMaster, CharacterBody, int, string)>();
         // Each ally's name as the game shows it, found again when its body or drone tier changes: a hidden card's own
         // label stops updating.
         private readonly AllyNames names = new AllyNames();
@@ -437,25 +437,63 @@ namespace SevenUI
         }
 
         // A drone's name in its tier's color with a tier badge (DroneTier). The game writes the name only when its ally
-        // changes, so it is written again only then, or when the drone's tier changes.
+        // changes, so it is written again only then, or when the drone's tier changes. A card the game hands to another
+        // ally (a player, or a drone with no tier) is given the plain name back and loses the badge, as its tier name
+        // would otherwise outlast the drone.
         private void ShowTier(AllyCardController card)
         {
+            if (!card.nameLabel) return;
             CharacterMaster master = card.sourceMaster;
-            if (!card.nameLabel || !master || master.playerCharacterMasterController) return;
-            CharacterBody body = master.GetBody();
-            if (!DroneTier.HasTier(body)) return;
-            string gameName = NameOf(master, out int upgrades);
-            if (gameName == null) return;
-            if (!tierNames.TryGetValue(card, out (CharacterBody Body, int Upgrades, string Text) shown) || shown.Body != body ||
-                shown.Upgrades != upgrades)
+            bool known = tierNames.TryGetValue(card, out (CharacterMaster Master, CharacterBody Body, int Upgrades, string Text) shown);
+            CharacterBody body = master ? master.GetBody() : null;
+            string gameName = null;
+            int upgrades = 0;
+            bool tiered = master && !master.playerCharacterMasterController && DroneTier.HasTier(body);
+            if (tiered)
             {
-                shown = (body, upgrades, DroneTier.Name(gameName, body.baseNameToken, upgrades));
+                gameName = NameOf(master, out upgrades);
+            }
+            if (gameName == null)
+            {
+                if (known)
+                {
+                    tierNames.Remove(card);
+                    ClearTier(card, master);
+                }
+                return;
+            }
+            if (known && shown.Master != master)
+            {
+                ClearTier(card, master);
+                known = false;
+            }
+            if (!known || shown.Body != body || shown.Upgrades != upgrades)
+            {
+                shown = (master, body, upgrades, DroneTier.Name(gameName, body.baseNameToken, upgrades));
                 tierNames[card] = shown;
             }
             if (card.nameLabel.text != shown.Text)
             {
                 TierBadge.Attach(card.nameLabel);
                 card.nameLabel.text = shown.Text;
+            }
+        }
+
+        // Takes a drone's tier name and badge off a card, and writes the name the game would: the body's, or with no
+        // body the master's, which for a player is their user name (Util.GetBestBodyName and GetBestMasterName only read).
+        private static void ClearTier(AllyCardController card, CharacterMaster master)
+        {
+            TierBadge badge = card.nameLabel.GetComponent<TierBadge>();
+            if (badge)
+            {
+                Object.Destroy(badge);
+            }
+            if (!master) return;
+            CharacterBody body = master.GetBody();
+            string plain = body ? Util.GetBestBodyName(body.gameObject) : Util.GetBestMasterName(master);
+            if (plain != null)
+            {
+                card.nameLabel.text = plain;
             }
         }
 
@@ -727,7 +765,7 @@ namespace SevenUI
                 panel.color = Palette.Panel;
             }
             if (!card.healthBar) return;
-            FlatHealthStyles.Apply(card.healthBar, recorder);
+            FlatHealthStyles.Apply(card.healthBar, recorder, hud ? hud.healthBar : null);
             Transform trough = card.healthBar.transform.Find(TroughName);
             Image troughImage = trough ? trough.GetComponent<Image>() : null;
             if (troughImage)
