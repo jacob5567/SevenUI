@@ -9,7 +9,8 @@ namespace SevenUI.Tests
 {
     // Drifter's bag display as SevenUI's panel (BagPanel): what she carries shows over M1 to R with its icon, name,
     // weight and durability (health for a creature), read from the same sources as the game's display, which stays
-    // under it invisible; and the game's display comes back with the setting off.
+    // under it invisible; the game's display comes back with the setting off; and the panel goes when what she
+    // carries is thrown.
     internal static class BagPanelScenarios
     {
         private const float PanelTimeout = 3f;
@@ -23,11 +24,14 @@ namespace SevenUI.Tests
         private const float ClearSeconds = 1f;
         private const string NoEnemies = "no_enemies";
         private const float MonsterHealthFraction = 0.2f;
+        // How long the throw (the skill that replaces Repossess while the bag is full) may take to empty the bag.
+        private const float ThrowTimeout = 8f;
 
         public static IEnumerable<Scenario> All()
         {
             yield return new Scenario(1, "bag_panel_object", Stages.TitanicPlains, Objects);
             yield return new Scenario(1, "bag_panel_creature", Stages.TitanicPlains, Creature);
+            yield return new Scenario(1, "bag_panel_throw", Stages.TitanicPlains, Throw);
         }
 
         // A chest: medium weight, a pip per smack, red pips at the game's low mark; a Shrine of Chance: heavy. The game's
@@ -146,6 +150,70 @@ namespace SevenUI.Tests
             if (!panel.Count.text.Contains(health.ToString())) throw h.Fail($"the count '{panel.Count.text}', not {health}");
             if (!Near(panel.BarFill.color, Palette.CountLegendary)) throw h.Fail($"the low health bar is {panel.BarFill.color}, not red");
             ExpectPlace(h, panel);
+        }
+
+        // What she carries thrown with the skill, not reset: the panel goes with the game's display and leaves nothing
+        // behind under the HUD; the next thing grabbed (a barrel, light) gets a panel of its own showing it, and goes
+        // the same way when thrown.
+        private static IEnumerator Throw(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagPanel, true);
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, true);
+            yield return ScreenshotScenarios.TurnInto(h, GameNames.Drifter);
+            CharacterBody body = Harness.LocalBody;
+            DrifterBagController bag = body.GetComponent<DrifterBagController>();
+            if (!bag) throw h.Fail("the Drifter has no DrifterBagController");
+            GenericSkill repossess = DrifterBag.FindRepossess(h, body);
+            h.OnCleanup(() =>
+            {
+                if (bag && bag.bagFull) bag.ResetBaggedObject();
+            });
+
+            var kinds = new (string Card, string Icon)[] { (GameNames.SmallChest, "chest"), (GameNames.Barrel, "barrel") };
+            foreach (var kind in kinds)
+            {
+                SpecialObjectAttributes target = null;
+                yield return DrifterBag.Spawn(h, kind.Card, found => target = found);
+                if (!target) throw h.Fail($"{kind.Card} spawned nothing the bag takes");
+                h.OnCleanup(() => DrifterBag.Discard(target));
+                string problem = null;
+                yield return DrifterBag.Grab(h, repossess, bag, target, reason => problem = reason);
+                if (problem != null) throw h.Skip($"{kind.Card} wasn't grabbed: {problem}");
+
+                BagPanel panel = null;
+                yield return h.Until(() => (panel = Panel()) != null && panel.Name.text == DrifterBag.FindCard(h).nameLabel.text,
+                    () => $"the bag panel naming {target.bestName} {h.Diagnosis()}", PanelTimeout);
+                if (PanelCount(h) != 1) throw h.Fail($"{PanelCount(h)} bag panels under the HUD with {target.bestName} in the bag");
+                ExpectIcon(h, panel, kind.Icon);
+                ExpectWeight(h, panel, bag.baggedMass, BagPanel.WeightWord(bag.baggedMass));
+                ExpectDurability(h, panel, target, "Durability");
+                ExpectPlace(h, panel);
+
+                if (repossess.activationState.stateType != typeof(EntityStates.Drifter.EmptyBag))
+                {
+                    throw h.Fail($"with the bag full the skill runs {repossess.activationState.stateType?.Name}, not the throw");
+                }
+                yield return h.Until(() => repossess.CanExecute(), "the throw ready", ThrowTimeout);
+                if (!repossess.ExecuteIfReady()) throw h.Fail("the throw didn't start");
+                yield return h.Until(() => !bag.bagFull, () => $"{target.bestName} thrown out of the bag {h.Diagnosis()}", ThrowTimeout);
+                yield return h.Until(() => Panel() == null && PanelCount(h) == 0,
+                    () => $"the bag panel gone after the throw, not {PanelCount(h)} left under the HUD", PanelTimeout);
+                yield return DrifterBag.ExpectCardGone(h, $"{target.bestName} thrown");
+                h.Log($"{target.bestName} thrown: the panel went with the game's display");
+                DrifterBag.Discard(target);
+            }
+        }
+
+        // Every panel holder under the HUD, live or left behind.
+        private static int PanelCount(Harness h)
+        {
+            int count = 0;
+            foreach (RectTransform rect in SevenUIChecks.HudRoot(h).GetComponentsInChildren<RectTransform>(true))
+            {
+                if (rect.name == BagPanel.HolderName) count++;
+            }
+            return count;
         }
 
         private static BagPanel Panel()

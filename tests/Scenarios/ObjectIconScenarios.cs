@@ -16,6 +16,9 @@ namespace SevenUI.Tests
         private const float IconTimeout = 3f;
         private const float RevealSeconds = 30f;
         private const float TintSettleSeconds = 0.2f;
+        // The idle marker's fade between its two colors isn't a straight line in RGB (one frame measured 0.016 off it),
+        // so this is loose; white, which the mod's own untinting would give, is far outside it.
+        private const float TintTolerance = 0.03f;
         private const string TeleporterSprite = "TeleporterSprite";
         private const int MultishopTerminals = 3;
         private const string TerminalIcon = "terminal";
@@ -38,6 +41,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_ping", Stages.TitanicPlains, Ping);
             yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
             yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
+            yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -278,6 +282,131 @@ namespace SevenUI.Tests
                 () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
             yield return h.Until(() => !TeleporterDot(renderer),
                 () => "the teleporter marker's red dot gone with PingIcons off", IconTimeout);
+        }
+
+        // The marker through each look the game gives it (ChargeIndicatorController.Update): idle, pinged, charging and
+        // charged. Its lines keep the game's color for each, and the red dot stays red, over them and the same size. The
+        // states are set on the marker's controller, as the teleporter does when its own state changes, so the stage's
+        // teleporter isn't started; charging is read from the holdout zone every frame, so the zone is unhooked meanwhile.
+        private static IEnumerator TeleporterStates(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            TeleporterInteraction teleporter = TeleporterInteraction.instance;
+            if (!teleporter || !teleporter.teleporterPositionIndicator) throw h.Fail("the stage has no teleporter marker");
+            ChargeIndicatorController charge = teleporter.teleporterChargeIndicatorController;
+            GameObject marker = teleporter.teleporterPositionIndicator.gameObject;
+            bool wasActive = marker.activeSelf;
+            HoldoutZoneController zone = charge.holdoutZoneController;
+            bool activated = charge.isActivated, charged = charge.isCharged, discovered = charge.isDiscovered, pinged = charge.isPinged;
+            h.OnCleanup(() =>
+            {
+                if (!charge) return;
+                charge.holdoutZoneController = zone;
+                charge.isActivated = activated;
+                charge.isCharged = charged;
+                charge.isDiscovered = discovered;
+                charge.isPinged = pinged;
+                charge.isCharging = false;
+                if (marker) marker.SetActive(wasActive);
+            });
+            // Pinged, as the teleporter keeps its marker on only while it is active, discovered or pinged
+            // (TeleporterInteraction.FixedUpdate). The ping marks it discovered too, which is put back.
+            bool wasDiscovered = teleporter.isDiscovered;
+            NetworkIdentity identity = teleporter.GetComponent<NetworkIdentity>();
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                if (teleporter) teleporter.NetworkisDiscovered = wasDiscovered;
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = teleporter.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            yield return h.Until(() => marker.activeInHierarchy, "the teleporter's marker shown by the ping", IconTimeout);
+            charge.holdoutZoneController = null;
+            SpriteRenderer renderer = null;
+            foreach (SpriteRenderer sprite in charge.iconSprites)
+            {
+                if (sprite && sprite.name == TeleporterSprite) renderer = sprite;
+            }
+            if (!renderer) throw h.Fail($"the teleporter marker has no {TeleporterSprite}");
+            // Off screen the game shows an arrow in place of the in-view marker, so the teleporter is looked at.
+            yield return h.AimAt(teleporter.transform.position);
+            yield return h.Until(() => renderer.gameObject.activeInHierarchy, "the teleporter's marker in view", IconTimeout);
+
+            var states = new (string Name, bool Activated, bool Charging, bool Charged, bool Pinged, Color[] Tints)[]
+            {
+                ("idle", false, false, false, false, new[] { charge.spriteBaseColor, charge.spriteFlashColor }),
+                ("pinged", false, false, false, true, new[] { charge.playerPingColor }),
+                ("charging", true, true, false, false, new[] { charge.spriteChargingColor }),
+                ("charged", true, false, true, false, new[] { charge.spriteChargedColor }),
+            };
+            foreach (var state in states)
+            {
+                charge.isDiscovered = false;
+                charge.isActivated = state.Activated;
+                charge.isCharging = state.Charging;
+                charge.isCharged = state.Charged;
+                charge.isPinged = state.Pinged;
+                yield return h.Until(() => renderer.sprite && renderer.sprite.name == IconPrefix + "teleporter_mono",
+                    () => $"the teleporter's lines on its marker while {state.Name}, not " +
+                          $"{(renderer.sprite ? renderer.sprite.name : "none")}", IconTimeout);
+                yield return h.Wait(TintSettleSeconds);
+                if (!GameTint(renderer.color, state.Tints))
+                {
+                    throw h.Fail($"the marker's lines are {renderer.color} while {state.Name}, not the game's " +
+                                 string.Join(" or ", System.Array.ConvertAll(state.Tints, tint => tint.ToString())));
+                }
+                ExpectDot(h, renderer, state.Name);
+                h.Log($"teleporter marker {state.Name}: lines {renderer.color}, dot white over them");
+            }
+        }
+
+        // One of the game's colors for the state, or for idle a blend of its two: the marker fades between the base and
+        // the flash color rather than switching.
+        private static bool GameTint(Color color, Color[] tints)
+        {
+            if (tints.Length == 1) return Near(color, tints[0]);
+            Vector4 from = tints[0], to = tints[1], at = color;
+            Vector4 span = to - from;
+            float t = Mathf.Clamp01(Vector4.Dot(at - from, span) / span.sqrMagnitude);
+            return (from + span * t - at).magnitude < TintTolerance;
+        }
+
+        private static bool Near(Color a, Color b) => ((Vector4)a - (Vector4)b).magnitude < TintTolerance;
+
+        // The red dot: drawn, untinted, in front of the lines, and the same size and place as them so it sits in the icon.
+        private static void ExpectDot(Harness h, SpriteRenderer marker, string state)
+        {
+            SpriteRenderer dot = TeleporterDot(marker);
+            if (!dot || !dot.sprite || dot.sprite.name != IconPrefix + "teleporter_dot")
+            {
+                throw h.Fail($"the red dot over the teleporter marker while {state}, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
+            }
+            // The game hides the in-view marker, lines and all, while the teleporter is off screen: the dot shows with them.
+            if (!dot.enabled || dot.gameObject.activeInHierarchy != marker.gameObject.activeInHierarchy)
+            {
+                throw h.Fail($"the teleporter marker's dot {(dot.gameObject.activeInHierarchy ? "shown" : "hidden")} while its lines " +
+                             $"are {(marker.gameObject.activeInHierarchy ? "shown" : "hidden")}, {state}");
+            }
+            if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot tinted {dot.color} while {state}");
+            if (dot.sortingLayerID != marker.sortingLayerID || dot.sortingOrder <= marker.sortingOrder)
+            {
+                throw h.Fail($"the dot drawn at order {dot.sortingOrder}, not over the lines' {marker.sortingOrder}, while {state}");
+            }
+            // Sprite bounds trim to the drawn pixels, so the dot's would be smaller anyway: the sprites' rects, scale and
+            // pivot, and the dot's place on the lines, are what line them up.
+            Sprite lines = marker.sprite, spot = dot.sprite;
+            bool aligned = lines.rect == spot.rect && Mathf.Approximately(lines.pixelsPerUnit, spot.pixelsPerUnit) &&
+                           lines.pivot == spot.pivot && dot.transform.parent == marker.transform &&
+                           dot.transform.localPosition == Vector3.zero && dot.transform.localScale == Vector3.one;
+            if (!aligned)
+            {
+                throw h.Fail($"the dot's sprite ({spot.rect}, {spot.pixelsPerUnit} px per unit, at {dot.transform.localPosition}) " +
+                             $"doesn't line up with the lines' ({lines.rect}, {lines.pixelsPerUnit}) while {state}");
+            }
         }
 
         private static SpriteRenderer TeleporterDot(SpriteRenderer marker)
