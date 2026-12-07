@@ -83,19 +83,20 @@ namespace SevenUI
             NowPlayingPanel nowPlayingPanel = new NowPlayingPanel(root, nowPlaying);
             TopBarsWidth topBars = new TopBarsWidth(root);
             HudMargins margins = new HudMargins(hud, root, skillSlots);
+            BagIconsStyler bagIcons = new BagIconsStyler(root);
             stylers = new IStyler[]
             {
                 tilt, runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper,
-                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel,
+                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons,
             };
             restoreOrder = new IStyler[]
             {
                 runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper, scoreboard,
-                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel,
+                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons,
             };
             updateOrder = new IStyler[]
             {
-                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars,
+                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars, bagIcons,
             };
             watched = new[]
             {
@@ -113,6 +114,7 @@ namespace SevenUI
                 SevenUIPlugin.Settings.RestyleTooltips,
                 SevenUIPlugin.Settings.TimerHundredths,
                 SevenUIPlugin.Settings.ShowHealthRegen,
+                SevenUIPlugin.Settings.DrifterBagIcons,
             };
             foreach (ConfigEntry<bool> setting in watched)
             {
@@ -128,6 +130,7 @@ namespace SevenUI
             tooltips.Update();
             // Static and shared by every HUD, and safe to repeat from each, so not one of the HUD's stylers.
             DamageNumberFont.Update(SevenUIPlugin.Settings.MonospaceDamageNumbers.Value);
+            PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))
@@ -214,6 +217,7 @@ namespace SevenUI
             output.AppendLine($"  tooltips restyled: {tooltips.StyledCount}");
             pause.Describe(output);
             output.AppendLine($"  monospace damage numbers: {DamageNumberFont.Applied}");
+            PingIcons.Describe(output);
         }
 
         private void OnDestroy()

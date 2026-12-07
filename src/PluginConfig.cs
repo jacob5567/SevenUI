@@ -23,6 +23,8 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RestyleTooltips;
         public readonly ConfigEntry<bool> TimerHundredths;
         public readonly ConfigEntry<bool> ShowHealthRegen;
+        public readonly ConfigEntry<bool> DrifterBagIcons;
+        public readonly ConfigEntry<bool> PingIcons;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -78,6 +80,13 @@ namespace SevenUI
             ShowHealthRegen = config.Bind("Panels", "ShowHealthRegen", true,
                 "Off hides the health regeneration text, such as +12.4/s, beside the health numbers. " +
                 "The game's HUD has no such text. Only with FlatPanels on.");
+
+            DrifterBagIcons = config.Bind("Icons", "DrifterBagIcons", true,
+                "Show SevenUI's icon for what Drifter carries (a chest, a shrine, a drone...) on the bag display, one per " +
+                "kind of object. Off shows the game's shared icons. Creatures keep their portraits. Only with FlatPanels on.");
+            PingIcons = config.Bind("Icons", "PingIcons", true,
+                "Show SevenUI's icon for an object on its ping and on the Radar Scanner's markers, one per kind of object. " +
+                "Off shows the game's shared icons. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,

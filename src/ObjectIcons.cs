@@ -1,0 +1,185 @@
+using System;
+using System.Collections.Generic;
+using RoR2;
+using UnityEngine;
+
+namespace SevenUI
+{
+    // SevenUI's icons for world objects (chests, shrines, drones, pickers...), shown on Drifter's bag card and on pings
+    // and the Radar Scanner's markers in place of the game's few shared icons. Maps an object to its icon by its
+    // prefab's name, then by the components the game itself sorts pings by (PingIndicator.GetInteractableIcon), and
+    // loads the icons embedded in the DLL (drawn by tools/render_object_icons.py) once, when first needed.
+    internal static class ObjectIcons
+    {
+        private const string ResourcePrefix = "SevenUI.objecticons.";
+        private const string CloneSuffix = "(Clone)";
+
+        // Exact prefab names (without "(Clone)"), checked first.
+        private static readonly Dictionary<string, string> ByName = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Barrel1", "barrel" },
+            { "EquipmentBarrel", "eqbarrel" },
+            { "CasinoChest", "chest" },
+            { "MimicBody", "chest" },
+            { "MimicLogbookBody", "chest" },
+            { "HollowChestFree", "reliquary" },
+            { "FreeChestMultiShop", "multishop" },
+            { "ScavBackpack", "sack" },
+            { "ScavLunarBackpack", "sack" },
+            { "Turret1Broken", "turret" },
+            { "Scrapper", "scrapper" },
+            { "DroneScrapper", "scrapper" },
+            { "DrifterHoard", "scrapper" },
+            { "DroneAssemblyStation", "printer" },
+            { "DroneCombinerStation", "printer" },
+            { "LunarChest", "lunar" },
+            { "HallowingShrineBase", "lunar" },
+            { "BetterHallowingShrineBase", "lunar" },
+            { "CoinSlotStatue_SH_PostBossPuzzle", "lunar" },
+            { "VoidChest", "void" },
+            { "VoidTriple", "void" },
+            { "Geode", "geode" },
+            { "ShrineColossusAccess", "shaping" },
+            { "RadarTower", "radio" },
+            { "LemurianEgg", "egg" },
+            { "TemporaryItemsShopTerminal", "temp" },
+            { "WakeAltar", "sepulcher" },
+            { "WakeAltarPage", "sepulcher" },
+            { "JunkCubePrefab", "junk" },
+            { "PeaceFlower", "peace" },
+            { "ShrineCompulsion", "compulsion" },
+            { "ShrineCombatCollective", "collective" },
+            { "ShrineCatastrophe", "descent" },
+            { "ShrineHealing", "woods" },
+            { "ShrineGoldshoresAccess", "goldaltar" },
+            { "FriendUnitUnlockInteractable", "unknown" },
+            { "GoldshoresBeacon", "unknown" },
+            { "TripleDroneShop", "unknown" },
+            // The pickers' prefabs (GenericPickupController.CreatePickupInfo.prefabOverride).
+            { "OptionPickup", "voidpot" },
+            { "FragmentPotentialPickup", "fragment" },
+            { "CursedPotentialPickup", "cursedpot" },
+            { "HallowedGroupPotentialPickup", "hallowpot" },
+            { "WakePotentialPickup", "hallowpot" },
+            { "TrialPotentialBlessingPickup", "hallowpot" },
+            { "TrialPotentialInitialPickup", "hallowpot" },
+            { "UltimaPotentialPickup", "hallowpot" },
+            { "CommandCube", "command" },
+        };
+
+        // Name prefixes, in order: a longer prefix that shares a start with a shorter one comes first
+        // (LockboxVoid before Lockbox, ShrineCombatCollective is exact above). Variants such as "ShrineBloodSnowy Variant"
+        // and "Chest1StealthedVariant" share their base's prefix.
+        private static readonly (string Prefix, string Key)[] ByPrefix =
+        {
+            ("LockboxVoid", "encrusted"),
+            ("Lockbox", "lockbox"),
+            ("Chest", "chest"),
+            ("CategoryChest", "chest"),
+            ("TrialCategoryChest", "chest"),
+            ("GoldChest", "chest"),
+            ("TripleShop", "multishop"),
+            ("TrialTripleShop", "multishop"),
+            ("MultiShop", "multishop"),
+            ("TrialMultiShop", "multishop"),
+            ("Duplicator", "printer"),
+            ("SolusVendorShrine", "scrapper"),
+            ("ShrineChance", "chance"),
+            ("ShrineBlood", "blood"),
+            ("ShrineCombat", "combat"),
+            ("ShrineBoss", "mountain"),
+            ("ShrineRestack", "order"),
+            ("ShrineCleanse", "cleanse"),
+            ("ShrineHalcyonite", "halcyon"),
+            ("WakeGrave", "grave"),
+            ("Teleporter", "teleporter"),
+            ("LunarTeleporter", "teleporter"),
+        };
+
+        // Objects that keep the game's icon: the Sacrificial Dagger and the Solus Distributor (Jacob, 2026-12-05).
+        private static readonly HashSet<string> KeepGameIcon = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "WakeStop", "MinePodBody", "MinePodLogbookBody",
+        };
+
+        private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+        private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+
+        // The icon's key for an object, or null to keep the game's icon (creatures, and anything not listed).
+        public static string KeyFor(GameObject target)
+        {
+            if (!target) return null;
+            string name = PrefabName(target.name);
+            if (KeepGameIcon.Contains(name)) return null;
+            if (ByName.TryGetValue(name, out string key)) return key;
+            foreach ((string prefix, string prefixKey) in ByPrefix)
+            {
+                if (name.StartsWith(prefix, StringComparison.Ordinal)) return prefixKey;
+            }
+            if (name.EndsWith("DroneBroken", StringComparison.Ordinal) || name.EndsWith("DroneBrokenBody", StringComparison.Ordinal))
+            {
+                return "drone";
+            }
+            // The game's own sorting, for anything else (modded objects, objects added in an update).
+            if (name.Contains("Shrine")) return "shrine";
+            if (target.GetComponent<GenericPickupController>() || target.GetComponent<PickupPickerController>()) return "item";
+            if (target.GetComponent<SummonMasterBehavior>()) return "drone";
+            if (target.GetComponent<TeleporterInteraction>()) return "teleporter";
+            return null;
+        }
+
+        // The prefab's name: Unity names a spawned copy "<prefab>(Clone)".
+        public static string PrefabName(string name)
+        {
+            return name.EndsWith(CloneSuffix, StringComparison.Ordinal) ? name.Substring(0, name.Length - CloneSuffix.Length) : name;
+        }
+
+        // The icon's texture, loaded from the DLL the first time; null if it is missing.
+        public static Texture2D Texture(string key)
+        {
+            if (key == null) return null;
+            if (textures.TryGetValue(key, out Texture2D texture)) return texture;
+            texture = Load(key);
+            textures[key] = texture;
+            return texture;
+        }
+
+        // The icon as a sprite the same size in the world as the game's sprite it replaces, so a world-space marker
+        // keeps its size. Cached by key and size.
+        public static Sprite SpriteLike(string key, Sprite original)
+        {
+            Texture2D texture = Texture(key);
+            if (!texture) return null;
+            float width = original ? original.bounds.size.x : 1f;
+            if (width <= 0f) width = 1f;
+            string cacheKey = key + "@" + width.ToString("R");
+            if (sprites.TryGetValue(cacheKey, out Sprite sprite) && sprite) return sprite;
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f),
+                texture.width / width);
+            sprite.name = "SevenUI_" + key;
+            sprites[cacheKey] = sprite;
+            return sprite;
+        }
+
+        // Mipmapped and trilinear, as the icons are drawn small and far below their 128 px.
+        private static Texture2D Load(string key)
+        {
+            byte[] bytes = UiFactory.ReadResource(ResourcePrefix + key + ".png");
+            if (bytes == null)
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {key} is missing from the DLL");
+                return null;
+            }
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!texture.LoadImage(bytes, true))
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {key} couldn't be loaded");
+                return null;
+            }
+            texture.name = "SevenUI_" + key;
+            texture.filterMode = FilterMode.Trilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            return texture;
+        }
+    }
+}

@@ -42,6 +42,8 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RestyleTooltips));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.TimerHundredths));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.ShowHealthRegen));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagIcons));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.PingIcons));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));

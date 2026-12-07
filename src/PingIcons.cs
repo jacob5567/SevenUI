@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using System.Text;
+using RoR2;
+using RoR2.UI;
+using UnityEngine;
+
+namespace SevenUI
+{
+    // Shows SevenUI's object icons (ObjectIcons) on pings of objects and on the Radar Scanner's markers, in place of
+    // the game's shared icons. Both are world-space sprites the game sets once: a ping's in RebuildPing, from
+    // PingIndicator.GetInteractableIcon; a radar marker's when ChestRevealer.RevealedObject spawns its
+    // PoiPositionIndicator. This puts the object's icon back each frame the game has changed it, at the size of the
+    // game's sprite, and puts the game's back when turned off. Static and shared by every HUD, like the pings.
+    internal static class PingIcons
+    {
+        private sealed class Swap
+        {
+            public GameObject Target;
+            public Sprite Original;
+            public Sprite Icon;
+        }
+
+        private static readonly Dictionary<SpriteRenderer, Swap> swaps = new Dictionary<SpriteRenderer, Swap>();
+        // Every position indicator looked at, and whether it is a radar marker (its target carries a RevealedObject).
+        // Indicators other than the radar's (allies, the teleporter, bosses) are left alone.
+        private static readonly Dictionary<PositionIndicator, bool> radarMarkers = new Dictionary<PositionIndicator, bool>();
+        private static readonly List<SpriteRenderer> dead = new List<SpriteRenderer>();
+        private static readonly List<PositionIndicator> deadIndicators = new List<PositionIndicator>();
+        private static int lastFrame = -1;
+
+        public static int Count => swaps.Count;
+
+        // Called by each HUD's controller every frame; the work runs once a frame.
+        public static void Update(bool enabled)
+        {
+            if (lastFrame == Time.frameCount) return;
+            lastFrame = Time.frameCount;
+            if (!enabled)
+            {
+                RestoreAll();
+                return;
+            }
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (!ping || ping.pingType != PingIndicator.PingType.Interactable || !ping.pingTarget) continue;
+                GameObject[] objects = ping.interactablePingGameObjects;
+                if (objects == null || objects.Length == 0 || !objects[0]) continue;
+                Show(objects[0].GetComponent<SpriteRenderer>(), ping.pingTarget);
+            }
+            foreach (PositionIndicator indicator in PositionIndicator.instancesList)
+            {
+                if (!indicator || !indicator.targetTransform || !IsRadarMarker(indicator)) continue;
+                if (!indicator.insideViewObject) continue;
+                Show(indicator.insideViewObject.GetComponent<SpriteRenderer>(), indicator.targetTransform.gameObject);
+            }
+            Prune();
+        }
+
+        private static bool IsRadarMarker(PositionIndicator indicator)
+        {
+            if (radarMarkers.TryGetValue(indicator, out bool radar)) return radar;
+            radar = indicator.targetTransform.GetComponent<ChestRevealer.RevealedObject>();
+            radarMarkers[indicator] = radar;
+            return radar;
+        }
+
+        private static void Show(SpriteRenderer renderer, GameObject target)
+        {
+            if (!renderer) return;
+            // Done while the renderer still shows what was put there last: the icon, or the game's sprite for an
+            // object that keeps it.
+            if (swaps.TryGetValue(renderer, out Swap swap) && swap.Target == target &&
+                renderer.sprite == (swap.Icon ? swap.Icon : swap.Original)) return;
+            // The game has set its sprite (again): keep it to restore, and pick the icon for this target.
+            string key = ObjectIcons.KeyFor(target);
+            Sprite original = renderer.sprite;
+            swap = new Swap { Target = target, Original = original, Icon = ObjectIcons.SpriteLike(key, original) };
+            swaps[renderer] = swap;
+            if (SevenUIPlugin.Settings.DebugLogging.Value)
+            {
+                SevenUIPlugin.Log.LogInfo($"Ping icon: {target.name} -> {(swap.Icon ? swap.Icon.name : "game's icon")} " +
+                                          $"(was {(original ? original.name : "none")}, tint {renderer.color})");
+            }
+            if (swap.Icon) renderer.sprite = swap.Icon;
+        }
+
+        private static void RestoreAll()
+        {
+            if (swaps.Count == 0) return;
+            foreach (KeyValuePair<SpriteRenderer, Swap> pair in swaps)
+            {
+                if (pair.Key && pair.Value.Icon && pair.Key.sprite == pair.Value.Icon)
+                {
+                    pair.Key.sprite = pair.Value.Original;
+                }
+            }
+            swaps.Clear();
+            radarMarkers.Clear();
+        }
+
+        // Forgets renderers and indicators the game has destroyed (pings and markers are pooled or short-lived).
+        private static void Prune()
+        {
+            foreach (SpriteRenderer renderer in swaps.Keys)
+            {
+                if (!renderer) dead.Add(renderer);
+            }
+            foreach (SpriteRenderer renderer in dead)
+            {
+                swaps.Remove(renderer);
+            }
+            dead.Clear();
+            if (radarMarkers.Count <= PositionIndicator.instancesList.Count * 2) return;
+            foreach (PositionIndicator indicator in radarMarkers.Keys)
+            {
+                if (!indicator || !indicator.isActiveAndEnabled) deadIndicators.Add(indicator);
+            }
+            foreach (PositionIndicator indicator in deadIndicators)
+            {
+                radarMarkers.Remove(indicator);
+            }
+            deadIndicators.Clear();
+        }
+
+        public static void Describe(StringBuilder output)
+        {
+            output.AppendLine($"  ping and radar icons: {swaps.Count}");
+            foreach (KeyValuePair<SpriteRenderer, Swap> pair in swaps)
+            {
+                if (!pair.Key) continue;
+                output.AppendLine($"    {(pair.Value.Target ? pair.Value.Target.name : "gone")}: " +
+                                  $"{(pair.Value.Icon ? pair.Value.Icon.name : "game's icon")} tint {pair.Key.color}");
+            }
+        }
+    }
+}
