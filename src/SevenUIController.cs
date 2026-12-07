@@ -20,6 +20,7 @@ namespace SevenUI
         // they are drawn. The margins are after the panels, as they find panels they add and measure the clusters once
         // they face the screen, and after the skill slots, since the skill row's end is the equipment slot as fitted.
         private IStyler[] stylers;
+        private BagIconsStyler bagIcons;
         // The same stylers in the order they are restored, which differs from the apply order: the tilt and the top
         // bars width go after the panels they were applied around, and the pause menu is restored last.
         private IStyler[] restoreOrder;
@@ -83,7 +84,7 @@ namespace SevenUI
             NowPlayingPanel nowPlayingPanel = new NowPlayingPanel(root, nowPlaying);
             TopBarsWidth topBars = new TopBarsWidth(root);
             HudMargins margins = new HudMargins(hud, root, skillSlots);
-            BagIconsStyler bagIcons = new BagIconsStyler(root);
+            bagIcons = new BagIconsStyler(root);
             stylers = new IStyler[]
             {
                 tilt, runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper,
@@ -226,8 +227,9 @@ namespace SevenUI
             {
                 setting.SettingChanged -= OnSettingChanged;
             }
-            // Everything else restyled lies under the HUD and goes with it.
+            // Everything else restyled lies under the HUD and goes with it; the bag icons' canvas event doesn't.
             music?.Restore();
+            bagIcons?.Detach();
         }
     }
 }

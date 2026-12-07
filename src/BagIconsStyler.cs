@@ -7,9 +7,10 @@ using UnityEngine.UI;
 namespace SevenUI
 {
     // Shows SevenUI's object icons (ObjectIcons) on Drifter's bag card in place of the game's shared icons. The card
-    // (BaggedCardController) sets its portrait's texture when what it shows changes, from the carried object's
-    // SpecialObjectAttributes or its body; this puts the object's icon back each frame the game has changed it.
-    // Creatures keep their portraits.
+    // (BaggedCardController) sets its portrait's texture from the carried object's SpecialObjectAttributes or its body,
+    // and for an object, every frame: it has no master, so AllyCardController.ShouldWeUpdate compares its cached name ""
+    // with GetBestMasterName(null), "Null Master", and refreshes in each LateUpdate. So the icon is put back just
+    // before the canvases draw (Canvas.willRenderCanvases), after every LateUpdate. Creatures keep their portraits.
     internal sealed class BagIconsStyler : IStyler
     {
         private readonly Transform root;
@@ -19,7 +20,7 @@ namespace SevenUI
         // only when the carried object changes.
         private readonly Dictionary<BaggedCardController, (GameObject Source, Texture2D Icon)> shown =
             new Dictionary<BaggedCardController, (GameObject, Texture2D)>();
-        private int swapped;
+        private bool subscribed;
 
         public BagIconsStyler(Transform root)
         {
@@ -39,8 +40,11 @@ namespace SevenUI
                 }
             }
             found.Clear();
-            // Now, in the frame the card appeared, so the game's icon is never drawn.
-            Update();
+            if (!subscribed)
+            {
+                Canvas.willRenderCanvases += ShowIcons;
+                subscribed = true;
+            }
         }
 
         public void Restore()
@@ -52,9 +56,23 @@ namespace SevenUI
             }
             cards.Clear();
             shown.Clear();
+            Detach();
         }
 
+        // Every frame while on; the icons are put on the cards in ShowIcons.
         public void Update()
+        {
+        }
+
+        // Unsubscribes from the canvases; called when the HUD goes, as the event outlives it.
+        public void Detach()
+        {
+            if (!subscribed) return;
+            Canvas.willRenderCanvases -= ShowIcons;
+            subscribed = false;
+        }
+
+        private void ShowIcons()
         {
             for (int i = cards.Count - 1; i >= 0; i--)
             {
@@ -70,7 +88,6 @@ namespace SevenUI
                 if (!icon || !portrait || portrait.texture == icon) continue;
                 portrait.texture = icon;
                 portrait.enabled = true;
-                swapped++;
             }
         }
 
@@ -98,7 +115,7 @@ namespace SevenUI
 
         public void Describe(StringBuilder output)
         {
-            output.AppendLine($"  bag icons: cards={cards.Count} swaps={swapped}");
+            output.AppendLine($"  bag icons: cards={cards.Count}");
             foreach (KeyValuePair<BaggedCardController, (GameObject Source, Texture2D Icon)> pair in shown)
             {
                 if (!pair.Key) continue;
