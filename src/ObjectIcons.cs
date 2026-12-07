@@ -80,8 +80,9 @@ namespace SevenUI
             ("GoldChest", "chest"),
             ("TripleShop", "multishop"),
             ("TrialTripleShop", "multishop"),
-            ("MultiShop", "multishop"),
-            ("TrialMultiShop", "multishop"),
+            // One terminal of a multishop (pinged or marked on its own; Drifter can only bag the whole shop).
+            ("MultiShop", "terminal"),
+            ("TrialMultiShop", "terminal"),
             ("Duplicator", "printer"),
             ("SolusVendorShrine", "scrapper"),
             ("ShrineChance", "chance"),
