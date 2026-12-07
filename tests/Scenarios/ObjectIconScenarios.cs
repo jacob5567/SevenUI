@@ -18,6 +18,7 @@ namespace SevenUI.Tests
         private const float TintSettleSeconds = 0.2f;
         private const string TeleporterSprite = "TeleporterSprite";
         private const int MultishopTerminals = 3;
+        private const string TerminalIcon = "terminal";
 
         // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
         private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
@@ -96,7 +97,8 @@ namespace SevenUI.Tests
         }
 
         // As Drifter: grabbing a multishop takes the whole shop (MultiShopController makes its terminals children of the
-        // shop's SpecialObjectAttributes), and the card shows the multishop icon. Logs the shop's mass and durability.
+        // shop's SpecialObjectAttributes), and the card shows the multishop icon; a ping of one terminal shows the
+        // single-terminal icon. Logs the shop's mass and durability.
         private static IEnumerator BagMultishop(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -122,6 +124,32 @@ namespace SevenUI.Tests
             }
             yield return h.Until(() => shop.childSpecialObjectAttributes.Count >= MultishopTerminals,
                 () => $"{MultishopTerminals} terminals linked to {shop.name}, not {shop.childSpecialObjectAttributes.Count}", IconTimeout);
+
+            // One terminal on its own (a ping) shows the single-terminal icon, not the whole shop's.
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            GameObject terminal = shop.childSpecialObjectAttributes[0].gameObject;
+            NetworkIdentity identity = terminal.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{terminal.name} has no NetworkIdentity to ping");
+            // The ping names the terminal's item, so wait for it: pinging before then throws in other mods' ping
+            // hooks (PingChat).
+            ShopTerminalBehavior shopTerminal = terminal.GetComponent<ShopTerminalBehavior>();
+            yield return h.Until(() => shopTerminal && shopTerminal.CurrentPickup().pickupIndex.isValid,
+                () => $"an item in {terminal.name}", IconTimeout);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = terminal.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(terminal)) && renderer.sprite,
+                () => $"a ping of {terminal.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + TerminalIcon,
+                () => $"the {TerminalIcon} icon on the ping of {terminal.name}, not {renderer.sprite.name}", IconTimeout);
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
 
             string problem = null;
             yield return DrifterBag.Grab(h, repossess, bag, shop, reason => problem = reason);
