@@ -7,10 +7,11 @@ using UnityEngine;
 namespace SevenUI
 {
     // Shows SevenUI's object icons (ObjectIcons) on pings of objects and on the Radar Scanner's markers, in place of
-    // the game's shared icons. Both are world-space sprites the game sets once: a ping's in RebuildPing, from
-    // PingIndicator.GetInteractableIcon; a radar marker's when ChestRevealer.RevealedObject spawns its
-    // PoiPositionIndicator. This puts the object's icon back each frame the game has changed it, at the size of the
-    // game's sprite, and puts the game's back when turned off. Static and shared by every HUD, like the pings.
+    // the game's shared icons, and on the teleporter's own marker. They are world-space sprites the game sets once: a
+    // ping's in RebuildPing, from PingIndicator.GetInteractableIcon; a radar marker's when ChestRevealer.RevealedObject
+    // spawns its PoiPositionIndicator; the teleporter's in its TeleporterChargingPositionIndicator prefab. This puts the
+    // icon back each frame the game has changed it, at the size of the game's sprite, and puts the game's back when
+    // turned off. Static and shared by every HUD, like the pings.
     internal static class PingIcons
     {
         private sealed class Swap
@@ -18,11 +19,20 @@ namespace SevenUI
             public GameObject Target;
             public Sprite Original;
             public Sprite Icon;
+            public Color OriginalColor;
+            // Whether the game's tint stays: the teleporter's marker is recolored each frame by its charge state.
+            public bool KeepTint;
         }
+
+        // The teleporter's marker, drawn white so the game's tint by charge state colors it all (ChargeIndicatorController).
+        private const string TeleporterMarkerIcon = "teleporter_mono";
+        // The child of TeleporterChargingPositionIndicator that holds the teleporter's icon; the other tinted sprite is
+        // the arrow shown when it is off screen.
+        private const string TeleporterSpriteName = "TeleporterSprite";
 
         private static readonly Dictionary<SpriteRenderer, Swap> swaps = new Dictionary<SpriteRenderer, Swap>();
         // Every position indicator looked at, and whether it is a radar marker (its target carries a RevealedObject).
-        // Indicators other than the radar's (allies, the teleporter, bosses) are left alone.
+        // Other indicators (allies, bosses) are left alone; the teleporter's is found through the teleporter.
         private static readonly Dictionary<PositionIndicator, bool> radarMarkers = new Dictionary<PositionIndicator, bool>();
         private static readonly List<SpriteRenderer> dead = new List<SpriteRenderer>();
         private static readonly List<PositionIndicator> deadIndicators = new List<PositionIndicator>();
@@ -53,6 +63,7 @@ namespace SevenUI
                 if (!indicator.insideViewObject) continue;
                 Show(indicator.insideViewObject.GetComponent<SpriteRenderer>(), indicator.targetTransform.gameObject);
             }
+            ShowTeleporterMarker();
             Prune();
         }
 
@@ -64,7 +75,23 @@ namespace SevenUI
             return radar;
         }
 
-        private static void Show(SpriteRenderer renderer, GameObject target)
+        // The marker the teleporter shows once found or pinged, made inactive until then (TeleporterInteraction.Awake).
+        private static void ShowTeleporterMarker()
+        {
+            TeleporterInteraction teleporter = TeleporterInteraction.instance;
+            if (!teleporter || !teleporter.teleporterPositionIndicator) return;
+            ChargeIndicatorController charge = teleporter.teleporterChargeIndicatorController;
+            if (!charge || charge.iconSprites == null) return;
+            foreach (SpriteRenderer renderer in charge.iconSprites)
+            {
+                if (renderer && renderer.name == TeleporterSpriteName)
+                {
+                    Show(renderer, teleporter.gameObject, TeleporterMarkerIcon);
+                }
+            }
+        }
+
+        private static void Show(SpriteRenderer renderer, GameObject target, string keyOverride = null)
         {
             if (!renderer) return;
             // Done while the renderer still shows what was put there last: the icon, or the game's sprite for an
@@ -72,16 +99,23 @@ namespace SevenUI
             if (swaps.TryGetValue(renderer, out Swap swap) && swap.Target == target &&
                 renderer.sprite == (swap.Icon ? swap.Icon : swap.Original)) return;
             // The game has set its sprite (again): keep it to restore, and pick the icon for this target.
-            string key = ObjectIcons.KeyFor(target);
+            string key = keyOverride ?? ObjectIcons.KeyFor(target);
             Sprite original = renderer.sprite;
-            swap = new Swap { Target = target, Original = original, Icon = ObjectIcons.SpriteLike(key, original) };
+            swap = new Swap
+            {
+                Target = target, Original = original, Icon = ObjectIcons.SpriteLike(key, original),
+                OriginalColor = renderer.color, KeepTint = keyOverride != null,
+            };
             swaps[renderer] = swap;
             if (SevenUIPlugin.Settings.DebugLogging.Value)
             {
                 SevenUIPlugin.Log.LogInfo($"Ping icon: {target.name} -> {(swap.Icon ? swap.Icon.name : "game's icon")} " +
                                           $"(was {(original ? original.name : "none")}, tint {renderer.color})");
             }
-            if (swap.Icon) renderer.sprite = swap.Icon;
+            if (!swap.Icon) return;
+            renderer.sprite = swap.Icon;
+            // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
+            if (!swap.KeepTint) renderer.color = Color.white;
         }
 
         private static void RestoreAll()
@@ -92,6 +126,7 @@ namespace SevenUI
                 if (pair.Key && pair.Value.Icon && pair.Key.sprite == pair.Value.Icon)
                 {
                     pair.Key.sprite = pair.Value.Original;
+                    if (!pair.Value.KeepTint) pair.Key.color = pair.Value.OriginalColor;
                 }
             }
             swaps.Clear();

@@ -85,7 +85,8 @@ namespace SevenUI
                 "Show SevenUI's icon for what Drifter carries (a chest, a shrine, a drone...) on the bag display, one per " +
                 "kind of object. Off shows the game's shared icons. Creatures keep their portraits. Only with FlatPanels on.");
             PingIcons = config.Bind("Icons", "PingIcons", true,
-                "Show SevenUI's icon for an object on its ping and on the Radar Scanner's markers, one per kind of object. " +
+                "Show SevenUI's icon for an object on its ping and on the Radar Scanner's markers, one per kind of object, and on the " +
+                "teleporter's marker. " +
                 "Off shows the game's shared icons. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".

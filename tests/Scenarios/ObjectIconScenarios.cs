@@ -15,6 +15,8 @@ namespace SevenUI.Tests
         private const string IconPrefix = "SevenUI_";
         private const float IconTimeout = 3f;
         private const float RevealSeconds = 30f;
+        private const float TintSettleSeconds = 0.2f;
+        private const string TeleporterSprite = "TeleporterSprite";
 
         // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
         private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
@@ -31,6 +33,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_bag", Stages.TitanicPlains, Bag);
             yield return new Scenario(1, "object_icons_ping", Stages.TitanicPlains, Ping);
             yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
+            yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -156,9 +159,46 @@ namespace SevenUI.Tests
                 () => $"a radar marker on {target.name} {h.Diagnosis()}", IconTimeout);
             yield return h.Until(() => renderer.sprite.name == IconPrefix + "chance",
                 () => $"the Shrine of Chance icon on the radar marker, not {renderer.sprite.name}", IconTimeout);
+            // The marker's prefab tints its sprite yellow; the icon carries its own color.
+            if (renderer.color != Color.white) throw h.Fail($"the radar marker's icon is tinted {renderer.color}");
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the radar marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+        }
+
+        // The teleporter's marker, shown once the teleporter is found (made active here as discovery does), shows the
+        // teleporter all in white, still tinted by the game by its charge state; the game's icon with PingIcons off.
+        private static IEnumerator Teleporter(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            TeleporterInteraction teleporter = TeleporterInteraction.instance;
+            if (!teleporter || !teleporter.teleporterPositionIndicator) throw h.Fail("the stage has no teleporter marker");
+            GameObject marker = teleporter.teleporterPositionIndicator.gameObject;
+            bool wasActive = marker.activeSelf;
+            h.OnCleanup(() =>
+            {
+                if (marker) marker.SetActive(wasActive);
+            });
+            marker.SetActive(true);
+            SpriteRenderer renderer = null;
+            foreach (SpriteRenderer sprite in teleporter.teleporterChargeIndicatorController.iconSprites)
+            {
+                if (sprite && sprite.name == TeleporterSprite) renderer = sprite;
+            }
+            if (!renderer) throw h.Fail($"the teleporter marker has no {TeleporterSprite}");
+            yield return h.Until(() => renderer.sprite && renderer.sprite.name == IconPrefix + "teleporter_mono",
+                () => $"the white teleporter icon on its marker, not {(renderer.sprite ? renderer.sprite.name : "none")}", IconTimeout);
+            yield return h.Wait(TintSettleSeconds);
+            Color tint = teleporter.teleporterChargeIndicatorController.spriteBaseColor;
+            if (renderer.color != tint && !teleporter.teleporterChargeIndicatorController.isPinged)
+            {
+                h.Log($"the marker's tint is {renderer.color}, the game's base color {tint} (it flashes while not charging)");
+            }
+            if (renderer.color == Color.white) throw h.Fail("the teleporter marker lost the game's tint");
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
         }
 
         private static string CardTexture(Harness h)

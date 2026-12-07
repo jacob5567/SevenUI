@@ -3,7 +3,8 @@
 
 The SVGs are the source: Round/Accent line drawings on a 30x30 grid, white lines with one colored detail, designed
 on the G1 review pages. ObjectIcons loads the PNGs and shows them on Drifter's bag card and on pings and the Radar
-Scanner's markers. Each PNG is SIZE pixels square on a transparent background.
+Scanner's markers. teleporter_mono.svg is the teleporter all in white, for the teleporter's own marker, which
+the game tints by its charge state. Each PNG is SIZE pixels square on a transparent background.
 
 Needs cairosvg (pip install cairosvg).
 Usage: render_object_icons.py
