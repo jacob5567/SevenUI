@@ -266,9 +266,27 @@ namespace SevenUI.Tests
                 h.Log($"the marker's tint is {renderer.color}, the game's base color {tint} (it flashes while not charging)");
             }
             if (renderer.color == Color.white) throw h.Fail("the teleporter marker lost the game's tint");
+            // Its red dot is a sprite of its own over the lines, which the game's tint doesn't reach.
+            SpriteRenderer dot = TeleporterDot(renderer);
+            if (!dot || !dot.sprite || dot.sprite.name != IconPrefix + "teleporter_dot")
+            {
+                throw h.Fail($"the red dot over the teleporter marker, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
+            }
+            if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot is tinted {dot.color}");
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+            yield return h.Until(() => !TeleporterDot(renderer),
+                () => "the teleporter marker's red dot gone with PingIcons off", IconTimeout);
+        }
+
+        private static SpriteRenderer TeleporterDot(SpriteRenderer marker)
+        {
+            foreach (SpriteRenderer child in marker.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (child != marker) return child;
+            }
+            return null;
         }
 
         private static string CardTexture(Harness h)

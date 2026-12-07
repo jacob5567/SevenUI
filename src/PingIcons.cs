@@ -22,10 +22,16 @@ namespace SevenUI
             public Color OriginalColor;
             // Whether the game's tint stays: the teleporter's marker is recolored each frame by its charge state.
             public bool KeepTint;
+            // The teleporter's red dot, a child sprite the game doesn't tint; null for other icons.
+            public GameObject Overlay;
         }
 
-        // The teleporter's marker, drawn white so the game's tint by charge state colors it all (ChargeIndicatorController).
+        // The teleporter's marker: its lines drawn white so the game's tint by charge state colors them
+        // (ChargeIndicatorController: red, white while charging, blue once charged), and its red dot drawn over them on a
+        // sprite of its own, which the game doesn't know to tint.
         private const string TeleporterMarkerIcon = "teleporter_mono";
+        private const string TeleporterDotIcon = "teleporter_dot";
+        private const string OverlayName = "SevenUI_TeleporterDot";
         // The child of TeleporterChargingPositionIndicator that holds the teleporter's icon; the other tinted sprite is
         // the arrow shown when it is off screen.
         private const string TeleporterSpriteName = "TeleporterSprite";
@@ -99,6 +105,7 @@ namespace SevenUI
             if (swaps.TryGetValue(renderer, out Swap swap) && swap.Target == target &&
                 renderer.sprite == (swap.Icon ? swap.Icon : swap.Original)) return;
             // The game has set its sprite (again): keep it to restore, and pick the icon for this target.
+            if (swap != null) DestroyOverlay(swap);
             string key = keyOverride ?? ObjectIcons.KeyFor(target);
             Sprite original = renderer.sprite;
             swap = new Swap
@@ -116,6 +123,28 @@ namespace SevenUI
             renderer.sprite = swap.Icon;
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
             if (!swap.KeepTint) renderer.color = Color.white;
+            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.SpriteLike(TeleporterDotIcon, original));
+        }
+
+        // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.
+        private static GameObject AddOverlay(SpriteRenderer renderer, Sprite sprite)
+        {
+            if (!sprite) return null;
+            GameObject overlay = new GameObject(OverlayName);
+            overlay.layer = renderer.gameObject.layer;
+            overlay.transform.SetParent(renderer.transform, false);
+            SpriteRenderer dot = overlay.AddComponent<SpriteRenderer>();
+            dot.sprite = sprite;
+            dot.sharedMaterial = renderer.sharedMaterial;
+            dot.sortingLayerID = renderer.sortingLayerID;
+            dot.sortingOrder = renderer.sortingOrder + 1;
+            return overlay;
+        }
+
+        private static void DestroyOverlay(Swap swap)
+        {
+            if (swap.Overlay) Object.Destroy(swap.Overlay);
+            swap.Overlay = null;
         }
 
         private static void RestoreAll()
@@ -123,6 +152,7 @@ namespace SevenUI
             if (swaps.Count == 0) return;
             foreach (KeyValuePair<SpriteRenderer, Swap> pair in swaps)
             {
+                DestroyOverlay(pair.Value);
                 if (pair.Key && pair.Value.Icon && pair.Key.sprite == pair.Value.Icon)
                 {
                     pair.Key.sprite = pair.Value.Original;
