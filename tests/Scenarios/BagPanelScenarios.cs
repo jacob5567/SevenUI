@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using ModTestRunner;
 using RoR2;
 using RoR2.UI;
@@ -19,6 +20,7 @@ namespace SevenUI.Tests
         private const string IconPrefix = "SevenUI_";
         private const int LowDurability = 2;
         private const float ColorTolerance = 0.02f;
+        private const float PixelTolerance = 0.05f;
         private const string BodyStateMachine = "Body";
         private const float SpawnTimeout = 10f;
         private const float ClearSeconds = 1f;
@@ -244,6 +246,28 @@ namespace SevenUI.Tests
             h.Log($"weight: mass {mass} shows '{word}'");
         }
 
+        // The pips sit on whole screen pixels with every gap the same number of pixels, as the Karma row's segments do:
+        // the design's 2px gap is 2.67 pixels at 1440p, which drew 2 or 3 wide before.
+        private static void ExpectEvenPips(Harness h, BagPanel panel)
+        {
+            Camera eye = PixelSpans.Eye(panel.Pips[0]);
+            List<Rect> boxes = panel.Pips.Take(panel.ShownPips)
+                .Select(pip => CanvasLayoutChecks.OnScreen(eye, pip.rectTransform)).OrderBy(box => box.xMin).ToList();
+            string pixels = string.Join(", ", boxes.Select(box => $"{box.xMin:F2}..{box.xMax:F2}"));
+            bool Whole(float x) => Mathf.Abs(x - Mathf.Round(x)) <= PixelTolerance;
+            if (boxes.Any(box => !Whole(box.xMin) || !Whole(box.xMax))) throw h.Fail($"pip edges off whole pixels: {pixels}");
+            List<float> gaps = new List<float>();
+            for (int i = 1; i < boxes.Count; i++)
+            {
+                gaps.Add(boxes[i].xMin - boxes[i - 1].xMax);
+            }
+            if (gaps.Any(gap => gap < 1f - PixelTolerance || Mathf.Abs(gap - gaps[0]) > PixelTolerance))
+            {
+                throw h.Fail($"pip gaps differ: {string.Join(", ", gaps.Select(gap => gap.ToString("F2")))} px ({pixels})");
+            }
+            h.Log($"{boxes.Count} pips, gaps of {(gaps.Count > 0 ? gaps[0] : 0f):F0} px");
+        }
+
         // One pip per smack it can take, the ones left lit, and the count beside its label.
         private static void ExpectDurability(Harness h, BagPanel panel, SpecialObjectAttributes target, string label)
         {
@@ -263,6 +287,7 @@ namespace SevenUI.Tests
                 throw h.Fail($"the count '{panel.Count.text}' for {target.durability} of {target.maxDurability}");
             }
             h.Log($"durability {target.durability} of {target.maxDurability}: {lit} pips lit");
+            ExpectEvenPips(h, panel);
         }
 
         // Its left edge on M1's, its right edge on R's, and its bottom the gap above them.

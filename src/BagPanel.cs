@@ -58,6 +58,8 @@ namespace SevenUI
         private readonly TMP_Text countText;
         private readonly RectTransform meter;
         private readonly Image[] pips = new Image[MaxPips];
+        private readonly float[] pipLefts = new float[MaxPips];
+        private readonly float[] pipWidths = new float[MaxPips];
         private readonly Image barTrough;
         private readonly Image barFill;
         private readonly Vector3[] corners = new Vector3[4];
@@ -74,6 +76,8 @@ namespace SevenUI
         private int shownValue = -1;
         private int shownMax = -1;
         private float shownWidth = -1f;
+        private float shownScreenLeft = float.NaN;
+        private float shownScreenRight = float.NaN;
 
         private BagPanel(BaggedCardController card, HUD hud, RectTransform root, RectTransform holder, RawImage icon,
             TMP_Text nameText, Image glyph, TMP_Text weightText, TMP_Text detailLabel, TMP_Text countText,
@@ -255,6 +259,18 @@ namespace SevenUI
                 holder.sizeDelta = new Vector2(width, Height);
                 Layout(width);
             }
+            // The pips sit on whole screen pixels, so they are laid out again when the meter's edges on the screen move.
+            if (PixelSpans.ScreenEdges(meter, PixelSpans.Eye(meter), out float screenLeft, out float screenRight))
+            {
+                screenLeft = Mathf.Round(screenLeft);
+                screenRight = Mathf.Round(screenRight);
+                if (screenLeft != shownScreenLeft || screenRight != shownScreenRight)
+                {
+                    shownScreenLeft = screenLeft;
+                    shownScreenRight = screenRight;
+                    shownMax = -1;
+                }
+            }
         }
 
         private void Layout(float width)
@@ -371,8 +387,17 @@ namespace SevenUI
             bool usePips = durability && max > 0 && max <= MaxPips;
             ShownPips = usePips ? max : 0;
             barTrough.enabled = barFill.enabled = !usePips;
-            float width = meter.rect.width;
-            float pipWidth = usePips ? (width - PipGap * (max - 1)) / max : 0f;
+            // Like the Karma row's segments: whole-pixel pips and gaps, all gaps alike, so no gap rounds wider than
+            // another. Falls back to even fractions when the meter is too narrow for a pixel per pip.
+            if (usePips && !PixelSpans.Split(meter, PixelSpans.Eye(meter), PipGap, pipLefts, pipWidths, max))
+            {
+                float pipWidth = (meter.rect.width - PipGap * (max - 1)) / max;
+                for (int i = 0; i < max; i++)
+                {
+                    pipLefts[i] = i * (pipWidth + PipGap);
+                    pipWidths[i] = pipWidth;
+                }
+            }
             Color full = low ? Palette.CountLegendary : Palette.Text;
             for (int i = 0; i < MaxPips; i++)
             {
@@ -383,8 +408,8 @@ namespace SevenUI
                 rect.anchorMin = new Vector2(0f, 0f);
                 rect.anchorMax = new Vector2(0f, 1f);
                 rect.pivot = new Vector2(0f, 0.5f);
-                rect.anchoredPosition = new Vector2(i * (pipWidth + PipGap), 0f);
-                rect.sizeDelta = new Vector2(pipWidth, 0f);
+                rect.anchoredPosition = new Vector2(pipLefts[i], 0f);
+                rect.sizeDelta = new Vector2(pipWidths[i], 0f);
                 pip.color = i < value ? full : Palette.Trough;
             }
             if (usePips) return;
