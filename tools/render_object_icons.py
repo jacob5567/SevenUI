@@ -9,27 +9,87 @@ tints by its charge state; teleporter_dot.svg is its red dot, drawn over the mar
 weight sign on the bag panel, white so the panel tints it by weight. Each PNG is SIZE pixels square on a transparent
 background.
 
-Needs cairosvg (pip install cairosvg).
+Sizes are evened out here, not in the drawings: a tall, narrow icon (the barrel) filling the same height as a square
+one (the printer) looks far smaller. Each icon is scaled about its drawn box's middle so the box's area matches
+TARGET_AREA_SIDE squared, but no side longer than MAX_SIDE, with its strokes kept at their drawn width. The
+teleporter is drawn larger (TELEPORTER_*), and its marker's lines and dot take exactly its transform so they stay
+lined up. bag_weight is a glyph, not an object icon, and is left as drawn.
+
+Needs cairosvg and Pillow (pip install cairosvg Pillow).
 Usage: render_object_icons.py
 """
 import glob
+import io
+import math
 import os
+import re
 
 import cairosvg
+from PIL import Image
 
 SIZE = 128
+# The drawing grid.
+GRID = 30.0
+# In grid units: the side of the square whose area each icon's drawn box is scaled to, and the longest side allowed.
+TARGET_AREA_SIDE = 19.5
+MAX_SIDE = 26.0
+TELEPORTER_AREA_SIDE = 22.5
+TELEPORTER_MAX_SIDE = 27.5
+# The teleporter's marker parts, which share the teleporter's transform.
+TELEPORTER = "teleporter"
+TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
+UNSCALED = ("bag_weight",)
+# A pixel counts as drawn above this alpha.
+ALPHA_THRESHOLD = 40
+STROKE = re.compile(r'stroke-width="([0-9.]+)"')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "art", "objecticons")
 OUT = os.path.join(ROOT, "textures", "objecticons")
 
 
+def render(svg):
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=SIZE, output_height=SIZE)))
+
+
+# The drawn box in grid units: (left, top, right, bottom).
+def drawn_box(svg):
+    alpha = render(svg).convert("RGBA").split()[3].point(lambda value: 255 if value > ALPHA_THRESHOLD else 0)
+    left, top, right, bottom = alpha.getbbox()
+    unit = SIZE / GRID
+    return left / unit, top / unit, right / unit, bottom / unit
+
+
+def fit(box, area_side, max_side):
+    width, height = box[2] - box[0], box[3] - box[1]
+    return min(area_side / math.sqrt(width * height), max_side / max(width, height))
+
+
+# The drawing scaled by scale about the box's middle, moved to the grid's middle, its strokes kept at their width.
+def scaled(svg, box, scale):
+    center_x, center_y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    body = svg[svg.index(">") + 1:svg.rindex("</svg>")]
+    body = STROKE.sub(lambda match: f'stroke-width="{float(match.group(1)) / scale:.4f}"', body)
+    head = svg[:svg.index(">") + 1]
+    return (f'{head}<g transform="translate({GRID / 2:g} {GRID / 2:g}) scale({scale:.4f}) '
+            f'translate({-center_x:.3f} {-center_y:.3f})">{body}</g></svg>')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    paths = sorted(glob.glob(os.path.join(SOURCE, "*.svg")))
-    for path in paths:
-        name = os.path.splitext(os.path.basename(path))[0]
-        cairosvg.svg2png(url=path, write_to=os.path.join(OUT, name + ".png"), output_width=SIZE, output_height=SIZE)
-    print(f"{len(paths)} icons written to {OUT}")
+    sources = {os.path.splitext(os.path.basename(path))[0]: open(path).read()
+               for path in sorted(glob.glob(os.path.join(SOURCE, "*.svg")))}
+    teleporter_box = drawn_box(sources[TELEPORTER])
+    teleporter_scale = fit(teleporter_box, TELEPORTER_AREA_SIDE, TELEPORTER_MAX_SIDE)
+    for name, svg in sources.items():
+        if name in UNSCALED:
+            final = svg
+        elif name in TELEPORTER_PARTS:
+            final = scaled(svg, teleporter_box, teleporter_scale)
+        else:
+            box = drawn_box(svg)
+            final = scaled(svg, box, fit(box, TARGET_AREA_SIDE, MAX_SIDE))
+        render(final).save(os.path.join(OUT, name + ".png"))
+    print(f"{len(sources)} icons written to {OUT}")
 
 
 if __name__ == "__main__":
