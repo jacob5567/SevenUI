@@ -42,6 +42,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RestyleTooltips));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.TimerHundredths));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.ShowHealthRegen));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagPanel));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagIcons));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.PingIcons));
 

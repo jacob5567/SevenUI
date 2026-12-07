@@ -3,9 +3,11 @@
 
 The SVGs are the source: Round/Accent line drawings on a 30x30 grid, white lines with one colored detail, designed
 on the G1 review pages. ObjectIcons loads the PNGs and shows them on Drifter's bag card and on pings and the Radar
-Scanner's markers. teleporter_mono.svg is the teleporter all in white, for the teleporter's own marker, which
-the game tints by its charge state. multishop.svg is the whole three-terminal shop (what Drifter
-bags); terminal.svg is one of its terminals. Each PNG is SIZE pixels square on a transparent background.
+Scanner's markers. multishop.svg is the whole three-terminal shop (what Drifter bags); terminal.svg is one of its
+terminals. teleporter_mono.svg is the teleporter's lines in white, for the teleporter's own marker, which the game
+tints by its charge state; teleporter_dot.svg is its red dot, drawn over the marker untinted. bag_weight.svg is the
+weight sign on the bag panel, white so the panel tints it by weight. Each PNG is SIZE pixels square on a transparent
+background.
 
 Needs cairosvg (pip install cairosvg).
 Usage: render_object_icons.py

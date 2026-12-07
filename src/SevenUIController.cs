@@ -21,6 +21,7 @@ namespace SevenUI
         // they face the screen, and after the skill slots, since the skill row's end is the equipment slot as fitted.
         private IStyler[] stylers;
         private BagIconsStyler bagIcons;
+        private BagPanelStyler bagPanels;
         // The same stylers in the order they are restored, which differs from the apply order: the tilt and the top
         // bars width go after the panels they were applied around, and the pause menu is restored last.
         private IStyler[] restoreOrder;
@@ -55,6 +56,7 @@ namespace SevenUI
 
         // Read by the SevenUI.Tests plugin.
         public CountdownStyler Countdowns => countdowns;
+        public BagPanelStyler BagPanels => bagPanels;
 
         private void Awake()
         {
@@ -85,19 +87,20 @@ namespace SevenUI
             TopBarsWidth topBars = new TopBarsWidth(root);
             HudMargins margins = new HudMargins(hud, root, skillSlots);
             bagIcons = new BagIconsStyler(root);
+            bagPanels = new BagPanelStyler(hud, root);
             stylers = new IStyler[]
             {
                 tilt, runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper,
-                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons,
+                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons, bagPanels,
             };
             restoreOrder = new IStyler[]
             {
                 runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper, scoreboard,
-                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons,
+                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons, bagPanels,
             };
             updateOrder = new IStyler[]
             {
-                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars, bagIcons,
+                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars, bagIcons, bagPanels,
             };
             watched = new[]
             {
@@ -116,6 +119,7 @@ namespace SevenUI
                 SevenUIPlugin.Settings.TimerHundredths,
                 SevenUIPlugin.Settings.ShowHealthRegen,
                 SevenUIPlugin.Settings.DrifterBagIcons,
+                SevenUIPlugin.Settings.DrifterBagPanel,
             };
             foreach (ConfigEntry<bool> setting in watched)
             {

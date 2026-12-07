@@ -23,6 +23,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RestyleTooltips;
         public readonly ConfigEntry<bool> TimerHundredths;
         public readonly ConfigEntry<bool> ShowHealthRegen;
+        public readonly ConfigEntry<bool> DrifterBagPanel;
         public readonly ConfigEntry<bool> DrifterBagIcons;
         public readonly ConfigEntry<bool> PingIcons;
 
@@ -81,6 +82,9 @@ namespace SevenUI
                 "Off hides the health regeneration text, such as +12.4/s, beside the health numbers. " +
                 "The game's HUD has no such text. Only with FlatPanels on.");
 
+            DrifterBagPanel = config.Bind("Panels", "DrifterBagPanel", true,
+                "Show what Drifter carries as a panel above the skills: its icon, name and weight, and how many smacks it " +
+                "can still take (its health for a creature). Off keeps the game's display. Only with FlatPanels on.");
             DrifterBagIcons = config.Bind("Icons", "DrifterBagIcons", true,
                 "Show SevenUI's icon for what Drifter carries (a chest, a shrine, a drone...) on the bag display, one per " +
                 "kind of object. Off shows the game's shared icons. Creatures keep their portraits. Only with FlatPanels on.");

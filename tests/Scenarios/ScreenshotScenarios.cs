@@ -193,6 +193,8 @@ namespace SevenUI.Tests
         // spawned or grabbed are skipped, but at least one must be grabbed. Skipped without Drifter's expansion.
         private static IEnumerator DrifterBagDisplayMatchesGame(Harness h)
         {
+            // Checks the game's own display, which the bag panel hides.
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagPanel, false);
             yield return TurnInto(h, GameNames.Drifter);
             CharacterBody body = Harness.LocalBody;
             DrifterBagController bag = body.GetComponent<DrifterBagController>();
@@ -261,6 +263,8 @@ namespace SevenUI.Tests
         // once the bag is empty. Skipped without Drifter's expansion.
         private static IEnumerator DrifterBagSlams(Harness h)
         {
+            // The shots show the bag panel; the checks read the game's display under it, which keeps working.
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagPanel, true);
             yield return TurnInto(h, GameNames.Drifter);
             CharacterBody body = Harness.LocalBody;
             DrifterBagController bag = body.GetComponent<DrifterBagController>();

@@ -56,6 +56,7 @@ namespace SevenUI.Tests
             yield return new Suite("scoreboard_tabs", ScoreboardScenarios.All(ScoreboardScenarios.Board.Tabs));
             yield return new Suite("pickers", PickerScenarios.All().Concat(CraftingScenarios.All()));
             yield return new Suite("countdowns", CountdownScenarios.All());
+            yield return new Suite("bag_panel", BagPanelScenarios.All());
             yield return new Suite("ally_portraits", AllyPortraitScenarios.All().Concat(AllyTierScenarios.All()));
             yield return new Suite("scoreboard_leave", ScoreboardLeaveScenarios.All());
             yield return new Suite("scoreboard_allies", ScoreboardAlliesScenarios.All());
