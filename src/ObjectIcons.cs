@@ -13,6 +13,11 @@ namespace SevenUI
     {
         private const string ResourcePrefix = "SevenUI.objecticons.";
         private const string CloneSuffix = "(Clone)";
+        // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
+        // Every object icon is shown this size, whatever the game's own sprite was: its barrel icon is a third of it
+        // (128 px at 150) and its question mark half (64 px at 50), which drew those objects' icons, lines included,
+        // that much smaller.
+        public const float IconWorldWidth = 2.56f;
 
         // Exact prefab names (without "(Clone)"), checked first.
         private static readonly Dictionary<string, string> ByName = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -160,14 +165,12 @@ namespace SevenUI
             return texture;
         }
 
-        // The icon as a sprite the same size in the world as the game's sprite it replaces, so a world-space marker
-        // keeps its size. Cached by key and size.
-        public static Sprite SpriteLike(string key, Sprite original)
+        // The icon as a sprite worldWidth units wide, for a world-space ping or radar marker. Cached by key and size.
+        public static Sprite IconSprite(string key, float worldWidth)
         {
             Texture2D texture = Texture(key);
             if (!texture) return null;
-            float width = original ? original.bounds.size.x : 1f;
-            if (width <= 0f) width = 1f;
+            float width = worldWidth > 0f ? worldWidth : 1f;
             string cacheKey = key + "@" + width.ToString("R");
             if (sprites.TryGetValue(cacheKey, out Sprite sprite) && sprite) return sprite;
             sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f),

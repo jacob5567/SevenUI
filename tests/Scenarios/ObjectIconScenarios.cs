@@ -200,7 +200,8 @@ namespace SevenUI.Tests
             yield return DrifterBag.Empty(h, repossess, bag);
         }
 
-        // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite.
+        // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite. A
+        // barrel's icon is the same size as the chest's, though the game's barrel sprite is a third of that.
         private static IEnumerator Ping(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -242,6 +243,31 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
             yield return h.Until(() => renderer.sprite.name == IconPrefix + "chest",
                 () => $"the chest icon on the ping with PingIcons back on, not {renderer.sprite.name}", IconTimeout);
+
+            SpecialObjectAttributes barrel = null;
+            yield return DrifterBag.Spawn(h, GameNames.Barrel, found => barrel = found);
+            if (!barrel) throw h.Fail($"{GameNames.Barrel} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(barrel));
+            GameObject barrelTarget = barrel.transform.root.gameObject;
+            NetworkIdentity barrelIdentity = barrelTarget.GetComponent<NetworkIdentity>();
+            if (!barrelIdentity) throw h.Fail($"{barrelTarget.name} has no NetworkIdentity to ping");
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = barrelTarget.transform.position, normal = Vector3.up, targetNetworkIdentity = barrelIdentity,
+            });
+            SpriteRenderer barrelRenderer = null;
+            yield return h.Until(() => (barrelRenderer = PingRenderer(barrelTarget)) && barrelRenderer.sprite &&
+                                       barrelRenderer.sprite.name == IconPrefix + "barrel",
+                () => $"the barrel icon on a ping of {barrelTarget.name}, not " +
+                      $"{(barrelRenderer && barrelRenderer.sprite ? barrelRenderer.sprite.name : "nothing")}", IconTimeout);
+            float barrelError = Mathf.Abs(barrelRenderer.sprite.rect.width / barrelRenderer.sprite.pixelsPerUnit -
+                                          icon.rect.width / icon.pixelsPerUnit);
+            if (barrelError > 0.001f * icon.bounds.size.x)
+            {
+                throw h.Fail($"the barrel's icon is {barrelRenderer.sprite.rect.width / barrelRenderer.sprite.pixelsPerUnit:0.###} " +
+                             $"wide in the world, the chest's {icon.rect.width / icon.pixelsPerUnit:0.###}");
+            }
+            h.Log($"barrel and chest icons both {icon.rect.width / icon.pixelsPerUnit:0.###} wide in the world");
         }
 
         // A Radar Scanner marker on a Shrine of Chance shows its icon (the reveal the scanner's pulse makes, on one object).

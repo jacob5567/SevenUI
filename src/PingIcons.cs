@@ -108,9 +108,11 @@ namespace SevenUI
             if (swap != null) DestroyOverlay(swap);
             string key = keyOverride ?? ObjectIcons.KeyFor(target);
             Sprite original = renderer.sprite;
+            // The teleporter's marker keeps its own sprite's (larger) size; every other icon is the same size.
+            float width = key == TeleporterMarkerIcon && original ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
             swap = new Swap
             {
-                Target = target, Original = original, Icon = ObjectIcons.SpriteLike(key, original),
+                Target = target, Original = original, Icon = ObjectIcons.IconSprite(key, width),
                 OriginalColor = renderer.color, KeepTint = keyOverride != null,
             };
             swaps[renderer] = swap;
@@ -123,7 +125,7 @@ namespace SevenUI
             renderer.sprite = swap.Icon;
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
             if (!swap.KeepTint) renderer.color = Color.white;
-            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.SpriteLike(TeleporterDotIcon, original));
+            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width));
         }
 
         // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.
