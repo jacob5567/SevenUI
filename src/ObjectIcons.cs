@@ -129,10 +129,25 @@ namespace SevenUI
             return null;
         }
 
-        // The prefab's name: Unity names a spawned copy "<prefab>(Clone)".
+        // The prefab's name: Unity names a spawned copy "<prefab>(Clone)", and a stage's own copies placed in the
+        // editor are often "<prefab> (1)", "<prefab> (2)"... (e.g. "ShrineCombatCollective (1)", which would otherwise
+        // miss its exact name and fall to the ShrineCombat prefix).
         public static string PrefabName(string name)
         {
-            return name.EndsWith(CloneSuffix, StringComparison.Ordinal) ? name.Substring(0, name.Length - CloneSuffix.Length) : name;
+            if (name.EndsWith(CloneSuffix, StringComparison.Ordinal)) name = name.Substring(0, name.Length - CloneSuffix.Length);
+            return StripCopyNumber(name);
+        }
+
+        private static string StripCopyNumber(string name)
+        {
+            if (name.Length < 4 || name[name.Length - 1] != ')') return name;
+            int open = name.LastIndexOf(" (", StringComparison.Ordinal);
+            if (open <= 0 || open + 2 >= name.Length - 1) return name;
+            for (int i = open + 2; i < name.Length - 1; i++)
+            {
+                if (!char.IsDigit(name[i])) return name;
+            }
+            return name.Substring(0, open);
         }
 
         // The icon's texture, loaded from the DLL the first time; null if it is missing.

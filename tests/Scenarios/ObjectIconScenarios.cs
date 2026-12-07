@@ -42,10 +42,44 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
             yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
             yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
+            yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
         // game's icon, and its own again when turned back on.
+        // A stage's own copies of a prefab are named "<prefab> (1)" and so on; they get the prefab's icon, not that of
+        // a shorter prefix (ShrineCombatCollective (1) once showed the Shrine of Combat's icon).
+        private static readonly (string Name, string Key)[] CopyNameCases =
+        {
+            ("ShrineCombatCollective (1)", "collective"),
+            ("ShrineCombatCollective (12)(Clone)", "collective"),
+            ("Geode (2)", "geode"),
+            ("ShrineCombat (1)", "combat"),
+            ("Chest1 (3)", "chest"),
+            ("Barrel1(Clone)", "barrel"),
+            ("Barrel1 (a)", null),
+        };
+
+        private static IEnumerator CopyNames(Harness h)
+        {
+            foreach ((string name, string expected) in CopyNameCases)
+            {
+                GameObject probe = new GameObject(name);
+                string key;
+                try
+                {
+                    key = ObjectIcons.KeyFor(probe);
+                }
+                finally
+                {
+                    Object.Destroy(probe);
+                }
+                if (key != expected) throw h.Fail($"\"{name}\" got icon {key ?? "none"}, expected {expected ?? "none"}");
+                h.Log($"\"{name}\" -> {key ?? "none"}");
+            }
+            yield break;
+        }
+
         private static IEnumerator Bag(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
