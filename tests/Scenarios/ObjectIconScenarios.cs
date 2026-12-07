@@ -17,6 +17,7 @@ namespace SevenUI.Tests
         private const float RevealSeconds = 30f;
         private const float TintSettleSeconds = 0.2f;
         private const string TeleporterSprite = "TeleporterSprite";
+        private const int MultishopTerminals = 3;
 
         // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
         private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
@@ -26,11 +27,13 @@ namespace SevenUI.Tests
             { GameNames.ShrineOfChance, "chance" },
             { GameNames.BrokenDrone, "drone" },
             { GameNames.LunarPod, "lunar" },
+            { GameNames.Multishop, "multishop" },
         };
 
         public static IEnumerable<Scenario> All()
         {
             yield return new Scenario(1, "object_icons_bag", Stages.TitanicPlains, Bag);
+            yield return new Scenario(1, "object_icons_bag_multishop", Stages.TitanicPlains, BagMultishop);
             yield return new Scenario(1, "object_icons_ping", Stages.TitanicPlains, Ping);
             yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
             yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
@@ -90,6 +93,45 @@ namespace SevenUI.Tests
             }
             if (checkedKinds == 0) throw h.Skip("nothing could be put in the Drifter's bag");
             h.Log($"{checkedKinds} of {DrifterBag.Kinds.Length} kinds checked on the bag card");
+        }
+
+        // As Drifter: grabbing a multishop takes the whole shop (MultiShopController makes its terminals children of the
+        // shop's SpecialObjectAttributes), and the card shows the multishop icon. Logs the shop's mass and durability.
+        private static IEnumerator BagMultishop(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, true);
+            yield return ScreenshotScenarios.TurnInto(h, GameNames.Drifter);
+            CharacterBody body = Harness.LocalBody;
+            DrifterBagController bag = body.GetComponent<DrifterBagController>();
+            if (!bag) throw h.Fail("the Drifter has no DrifterBagController");
+            GenericSkill repossess = DrifterBag.FindRepossess(h, body);
+            h.OnCleanup(() =>
+            {
+                if (bag && bag.bagFull) bag.ResetBaggedObject();
+            });
+
+            SpecialObjectAttributes spawned = null;
+            yield return DrifterBag.Spawn(h, GameNames.Multishop, found => spawned = found);
+            if (!spawned) throw h.Skip($"{GameNames.Multishop} spawned nothing the bag takes");
+            h.OnCleanup(() => DrifterBag.Discard(spawned));
+            SpecialObjectAttributes shop = spawned.transform.root.GetComponent<SpecialObjectAttributes>();
+            if (!shop || !shop.GetComponent<MultiShopController>())
+            {
+                throw h.Fail($"the multishop's root {spawned.transform.root.name} has no SpecialObjectAttributes or MultiShopController");
+            }
+            yield return h.Until(() => shop.childSpecialObjectAttributes.Count >= MultishopTerminals,
+                () => $"{MultishopTerminals} terminals linked to {shop.name}, not {shop.childSpecialObjectAttributes.Count}", IconTimeout);
+
+            string problem = null;
+            yield return DrifterBag.Grab(h, repossess, bag, shop, reason => problem = reason);
+            if (problem != null) throw h.Fail($"the whole multishop not grabbed: {problem}");
+            string expected = IconPrefix + BagIcons[GameNames.Multishop];
+            yield return h.Until(() => CardTexture(h) == expected,
+                () => $"the bag card showing {expected} for {shop.name}, not {CardTexture(h)} {h.Diagnosis()}", IconTimeout);
+            h.Log($"{shop.name} in the bag: mass {bag.baggedMass}, durability {shop.durability} of {shop.maxDurability}, " +
+                  $"{shop.childSpecialObjectAttributes.Count} terminals");
+            yield return DrifterBag.Empty(h, repossess, bag);
         }
 
         // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite.
