@@ -72,6 +72,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `DrifterBagPanel` | true | Show what Drifter carries as a panel above the skills: its icon, name and weight, and how many smacks it can still take (its health for a creature). Off keeps the game's display. Only with `FlatPanels` on. |
 | `DrifterBagIcons` | true | Show SevenUI's icon for what Drifter carries (a chest, a shrine, a drone...) on the bag display, one per kind of object. Off shows the game's shared icons. Creatures keep their portraits. Only with `FlatPanels` on. |
 | `PingIcons` | true | Show SevenUI's icon for an object on its ping and on the Radar Scanner's markers, one per kind of object, and on the teleporter's marker. Off shows the game's shared icons. Only with `FlatPanels` on. |
+| `RadarGameKinds` | false | On, the Radar Scanner's markers show no more than the game's own: one icon for every shrine, one for drones and turrets, the chest for every purchase, and the question mark for the rest (such as the newt altar). Off shows each object's own icon. Pings keep their own icons. Only with `PingIcons` on. |
 | `InspectIcons` | true | Show SevenUI's icon for an object (a chest, a shrine...) on the inspect panel under the scoreboard when Tab is pressed beside it. Off shows the game's picture. Items, equipment and drones keep theirs. Only with `FlatPanels` on. |
 | `DebugLogging` | false | Log extra detail, and enable the dump key. |
 | `DumpKey` | F8 | With `DebugLogging` on, log each HUD's fonts and what the mod restyled. |

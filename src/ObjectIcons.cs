@@ -166,6 +166,21 @@ namespace SevenUI
             "WakeStop", "MinePodBody", "MinePodLogbookBody",
         };
 
+        // The game's own marker sprites, by name, as PingIndicator.GetInteractableIcon picks them from Textures/MiscIcons,
+        // and the icon shown for each when the Radar Scanner's markers may show only what the game's do (RadarGameKinds):
+        // every shrine one icon, drones and turrets one, every purchase (chests, the equipment barrel...) the chest, and
+        // the question mark for the rest.
+        public static readonly Dictionary<string, string> GameKindIcons = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "texMysteryIcon", "unknown" },
+            { "texBarrelIcon", "barrel" },
+            { "texShrineIconOutlined", "shrine" },
+            { "texInventoryIconOutlined", "chest" },
+            { "texLootIconOutlined", "item" },
+            { "texDroneIconOutlined", "drone" },
+            { "texTeleporterIconOutlined", "teleporter" },
+        };
+
         private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 
@@ -190,6 +205,14 @@ namespace SevenUI
             if (target.GetComponent<SummonMasterBehavior>()) return "drone";
             if (target.GetComponent<TeleporterInteraction>()) return "teleporter";
             return null;
+        }
+
+        // The icon for the kind the game's marker sprite shows, or null to keep the game's sprite: an object's own ping
+        // icon (PingInfoProvider.pingIconOverride) is already the game's choice.
+        public static string KindKeyFor(Sprite gameSprite)
+        {
+            if (!gameSprite) return null;
+            return GameKindIcons.TryGetValue(gameSprite.name, out string kind) ? kind : null;
         }
 
         // The prefab's name: Unity names a spawned copy "<prefab>(Clone)", and a stage's own copies placed in the

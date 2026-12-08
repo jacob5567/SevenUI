@@ -45,6 +45,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagPanel));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagIcons));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.PingIcons));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.RadarGameKinds));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.InspectIcons));
 
             // The options menu groups these under a "Debug" header, named after their config section.

@@ -40,6 +40,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_bag_multishop", Stages.TitanicPlains, BagMultishop);
             yield return new Scenario(1, "object_icons_ping", Stages.TitanicPlains, Ping);
             yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
+            yield return new Scenario(1, "object_icons_radar_game_kinds", Stages.TitanicPlains, RadarGameKinds);
             yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
             yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
             yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
@@ -334,6 +335,7 @@ namespace SevenUI.Tests
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
             SpecialObjectAttributes shrine = null;
             yield return DrifterBag.Spawn(h, GameNames.ShrineOfChance, found => shrine = found);
             if (!shrine) throw h.Fail($"{GameNames.ShrineOfChance} spawned nothing");
@@ -357,6 +359,60 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the radar marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+        }
+
+        // With RadarGameKinds on, a radar marker shows only the kind the game's marker shows: the shrine icon on a Shrine
+        // of Chance, the drone on a broken drone, the barrel on a barrel. Off, the shrine's own icon comes back; pings
+        // keep their own icons throughout. Also checks the DLL has every icon a game marker sprite maps to.
+        private static IEnumerator RadarGameKinds(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, true);
+            foreach (KeyValuePair<string, string> pair in ObjectIcons.GameKindIcons)
+            {
+                if (!ObjectIcons.Texture(pair.Value)) throw h.Fail($"the {pair.Value} icon for {pair.Key} is missing from the DLL");
+            }
+
+            var cases = new (string Card, string Kind, string Own)[]
+            {
+                (GameNames.ShrineOfChance, "shrine", "chance"),
+                (GameNames.BrokenDrone, "drone", "drone"),
+                (GameNames.Barrel, "barrel", "barrel"),
+            };
+            SpriteRenderer shrineRenderer = null;
+            foreach ((string card, string kind, string own) in cases)
+            {
+                SpecialObjectAttributes spawned = null;
+                yield return DrifterBag.Spawn(h, card, found => spawned = found);
+                if (!spawned) throw h.Fail($"{card} spawned nothing");
+                h.OnCleanup(() => DrifterBag.Discard(spawned));
+                GameObject target = spawned.transform.root.gameObject;
+                ChestRevealer.RevealedObject.RevealObject(target, RevealSeconds);
+                h.OnCleanup(() =>
+                {
+                    if (target && target.GetComponent<ChestRevealer.RevealedObject>())
+                    {
+                        Object.Destroy(target.GetComponent<ChestRevealer.RevealedObject>());
+                    }
+                });
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = MarkerRenderer(target)) && renderer.sprite &&
+                                           renderer.sprite.name == IconPrefix + kind,
+                    () => $"the {kind} icon on the radar marker of {target.name}, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                h.Log($"{target.name}: radar marker shows {renderer.sprite.name} (its own icon is {own})");
+                if (card == GameNames.ShrineOfChance) shrineRenderer = renderer;
+            }
+
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
+            yield return h.Until(() => shrineRenderer.sprite.name == IconPrefix + "chance",
+                () => $"the Shrine of Chance icon on its radar marker with RadarGameKinds off, not {shrineRenderer.sprite.name}",
+                IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, true);
+            yield return h.Until(() => shrineRenderer.sprite.name == IconPrefix + "shrine",
+                () => $"the shrine icon on the radar marker with RadarGameKinds back on, not {shrineRenderer.sprite.name}",
+                IconTimeout);
         }
 
         // The teleporter's marker, shown once the teleporter is found (made active here as discovery does), shows the

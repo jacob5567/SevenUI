@@ -135,7 +135,8 @@ namespace SevenUI
             tooltips.Update();
             // Static and shared by every HUD, and safe to repeat from each, so not one of the HUD's stylers.
             DamageNumberFont.Update(SevenUIPlugin.Settings.MonospaceDamageNumbers.Value);
-            PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value);
+            PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value,
+                SevenUIPlugin.Settings.RadarGameKinds.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))

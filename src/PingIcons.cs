@@ -43,18 +43,23 @@ namespace SevenUI
         private static readonly List<SpriteRenderer> dead = new List<SpriteRenderer>();
         private static readonly List<PositionIndicator> deadIndicators = new List<PositionIndicator>();
         private static int lastFrame = -1;
+        private static bool lastGameKinds;
 
         public static int Count => swaps.Count;
 
-        // Called by each HUD's controller every frame; the work runs once a frame.
-        public static void Update(bool enabled)
+        // Called by each HUD's controller every frame; the work runs once a frame. With radarGameKinds, a radar marker
+        // shows only the kind of object the game's marker shows (ObjectIcons.KindKeyFor), as the scanner reveals objects
+        // through walls; pings keep each object's own icon.
+        public static void Update(bool enabled, bool radarGameKinds)
         {
             if (lastFrame == Time.frameCount) return;
             lastFrame = Time.frameCount;
-            if (!enabled)
+            if (!enabled || radarGameKinds != lastGameKinds)
             {
+                // Turned off, or the radar's icons change: put the game's back, and pick them again below.
                 RestoreAll();
-                return;
+                lastGameKinds = radarGameKinds;
+                if (!enabled) return;
             }
             foreach (PingIndicator ping in PingIndicator.instancesList)
             {
@@ -67,7 +72,8 @@ namespace SevenUI
             {
                 if (!indicator || !indicator.targetTransform || !IsRadarMarker(indicator)) continue;
                 if (!indicator.insideViewObject) continue;
-                Show(indicator.insideViewObject.GetComponent<SpriteRenderer>(), indicator.targetTransform.gameObject);
+                Show(indicator.insideViewObject.GetComponent<SpriteRenderer>(), indicator.targetTransform.gameObject,
+                    null, radarGameKinds);
             }
             ShowTeleporterMarker();
             Prune();
@@ -97,7 +103,7 @@ namespace SevenUI
             }
         }
 
-        private static void Show(SpriteRenderer renderer, GameObject target, string keyOverride = null)
+        private static void Show(SpriteRenderer renderer, GameObject target, string keyOverride = null, bool gameKind = false)
         {
             if (!renderer) return;
             // Done while the renderer still shows what was put there last: the icon, or the game's sprite for an
@@ -106,8 +112,8 @@ namespace SevenUI
                 renderer.sprite == (swap.Icon ? swap.Icon : swap.Original)) return;
             // The game has set its sprite (again): keep it to restore, and pick the icon for this target.
             if (swap != null) DestroyOverlay(swap);
-            string key = keyOverride ?? ObjectIcons.KeyFor(target);
             Sprite original = renderer.sprite;
+            string key = keyOverride ?? (gameKind ? ObjectIcons.KindKeyFor(original) : ObjectIcons.KeyFor(target));
             // The teleporter's marker keeps its own sprite's (larger) size; every other icon is the same size.
             float width = key == TeleporterMarkerIcon && original ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
             swap = new Swap
