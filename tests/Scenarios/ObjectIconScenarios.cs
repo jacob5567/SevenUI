@@ -43,6 +43,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
             yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
             yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
+            yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -60,9 +61,67 @@ namespace SevenUI.Tests
             ("Barrel1 (a)", null),
         };
 
+        // The objects drawn from the alternates page (2026-12-07), and the ones sent to the question mark or another
+        // object's icon. Each name maps to its key, and each key's icon is in the DLL.
+        private static readonly (string Name, string Key)[] NameCases =
+        {
+            ("GLPressurePlate", "plate"),
+            ("Sconce", "sconce"),
+            ("PortalDialerButton", "dialer"),
+            ("LunarCauldron, WhiteToGreen(Clone)", "lunarcauldron"),
+            ("LunarCauldron, GreenToRed Variant", "lunarcauldron"),
+            ("HallowedCauldron2", "hallowcauldron"),
+            ("PageDieCauldron", "hallowcauldron"),
+            ("MoonBatteryMass", "pillar"),
+            ("SurvivorPodBatteryPanel", "pod"),
+            ("TripleDroneShop", "droneshop"),
+            ("FrogInteractable", "frog"),
+            ("NewtStatue (1)", "newt"),
+            ("PortalShop(Clone)", "portal"),
+            ("PortalArena", "portal"),
+            ("DeepVoidPortal", "portal"),
+            ("PM DestinationPortal", "portal"),
+            ("TrialGong", "gong"),
+            ("VendingMachineProjectile(Clone)", "vending"),
+            ("ChefWok, WhitesAndGreens", "wok"),
+            ("InfiniteTowerSafeWardAwaitingInteraction", "focus"),
+            ("NullSafeWard", "cellvent"),
+            ("ChampRushAltar", "altar"),
+            ("DeepVoidPortalBattery", "voidsignal"),
+            ("CoinSlotStatue", "coffer"),
+            ("CoinSlotStatue_SH_PostBossPuzzle", "coffer"),
+            ("PowerPedestal_Cube", "matrix"),
+            ("PowerCubeVaultSecret", "matrix"),
+            ("PowerPedestal_Orb", "ocular"),
+            ("PowerPyramidVault", "sentry"),
+            ("Access Codes Node", "node"),
+            ("AccessCodesNodeON", "node"),
+            ("GoldshoresBeacon", "geode"),
+            ("FriendUnitUnlockInteractable", "unknown"),
+            ("DrifterBagChest", "unknown"),
+            ("ChaosModeActivator", "unknown"),
+            ("LockedMage", "unknown"),
+            ("TreebotUnlockInteractable", "unknown"),
+            ("WakeStop", null),
+            ("Scrapper", "scrapper"),
+            ("HallowedGroupPotentialPickup", "hallowpot"),
+        };
+
         private static IEnumerator CopyNames(Harness h)
         {
-            foreach ((string name, string expected) in CopyNameCases)
+            CheckNames(h, CopyNameCases, false);
+            yield break;
+        }
+
+        private static IEnumerator Names(Harness h)
+        {
+            CheckNames(h, NameCases, true);
+            yield break;
+        }
+
+        private static void CheckNames(Harness h, (string Name, string Key)[] cases, bool checkTextures)
+        {
+            foreach ((string name, string expected) in cases)
             {
                 GameObject probe = new GameObject(name);
                 string key;
@@ -75,9 +134,9 @@ namespace SevenUI.Tests
                     Object.Destroy(probe);
                 }
                 if (key != expected) throw h.Fail($"\"{name}\" got icon {key ?? "none"}, expected {expected ?? "none"}");
+                if (checkTextures && key != null && !ObjectIcons.Texture(key)) throw h.Fail($"the {key} icon is missing from the DLL");
                 h.Log($"\"{name}\" -> {key ?? "none"}");
             }
-            yield break;
         }
 
         private static IEnumerator Bag(Harness h)
