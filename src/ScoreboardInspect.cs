@@ -16,7 +16,8 @@ namespace SevenUI
     // foot, and the name in bold over the description. The game's objects are not moved or replaced, only resized through their
     // layout groups, and its texts keep what it writes into them: the title's color is whatever the game set for the
     // pickup, tier, drone kind or interactable (copied to the strip every update), and the description's own rich-text
-    // colors stay. The icon's own color is never touched, as the game blacks out a drone not yet seen.
+    // colors stay. The icon's own color is never touched, as the game blacks out a drone not yet seen. For an object
+    // Tab was pressed beside (a chest, a shrine...), the icon is SevenUI's object icon (InspectIcons).
     internal sealed class ScoreboardInspect
     {
         public const string StripName = "SevenUIInspectStrip";
@@ -63,6 +64,9 @@ namespace SevenUI
         public const string CorruptionLineName = "SevenUICorruptionLine";
         // The share of the board's width the panel spans, centered under the board.
         public const float WidthShare = 0.6f;
+        // Drones and turrets keep the game's picture (blacked out for a drone not seen yet).
+        private const string DroneIcon = "drone";
+        private const string TurretIcon = "turret";
 
         private static readonly FieldInfo PanelField = typeof(InspectPanelController).GetField("InspectPanel", Fields);
         private static readonly FieldInfo TitleField = typeof(InspectPanelController).GetField("InspectTitleText", Fields);
@@ -70,6 +74,7 @@ namespace SevenUI
         private static readonly FieldInfo FlavorField = typeof(InspectPanelController).GetField("InspectFlavor", Fields);
         private static readonly FieldInfo SidecarField = typeof(InspectPanelController).GetField("Sidecar", Fields);
         private static readonly FieldInfo SidecarInfoField = typeof(InspectPanelController).GetField("SidecarStoredInfo", Fields);
+        private static readonly FieldInfo TitleTokenField = typeof(InspectPanelController).GetField("InspectTitle", Fields);
 
         private readonly StyleRecorder recorder;
         private readonly HUD hud;
@@ -138,6 +143,15 @@ namespace SevenUI
         private RectTransform boardFace;
         private Transform boardRoot;
         private Image iconVisual;
+        // The object Tab was pressed beside, when the panel describes the object itself (its InspectDef), with the info
+        // the game showed for it and its SevenUI icon; the game's sprite the icon replaced, to put back.
+        private GameObject inspected;
+        private string inspectedToken;
+        private string inspectedKey;
+        private LanguageTextMeshController titleToken;
+        private bool panelWasActive;
+        private Sprite shownIcon;
+        private Sprite gameSprite;
         private float shownSince = -1f;
         private bool dumped;
         private bool reportedFade;
@@ -301,7 +315,74 @@ namespace SevenUI
             {
                 FromWorld();
             }
+            bool active = panel && panel.gameObject.activeSelf;
+            if (active && !panelWasActive)
+            {
+                FindInspected();
+            }
+            panelWasActive = active;
             Refresh();
+            UpdateIcon(active && SevenUIPlugin.Settings.InspectIcons.Value);
+        }
+
+        // When the panel opens: the object the game showed it for. HUD.ActivateScoreboard shows the info of the viewed
+        // body's InteractionDriver.currentInteractable, earlier this frame (this runs in LateUpdate). Only an object whose
+        // info is its own InspectDef counts: a multishop terminal or a drone vendor shows the pickup inside it, an item
+        // on the ground its item, a drone its drone, and those keep the game's pictures. The panel must also show that
+        // info's title, as it was opened some other way when it doesn't.
+        private void FindInspected()
+        {
+            inspected = null;
+            inspectedToken = null;
+            inspectedKey = null;
+            GameObject body = hud ? hud.targetBodyObject : null;
+            InteractionDriver driver = body ? body.GetComponent<InteractionDriver>() : null;
+            GameObject target = driver ? driver.currentInteractable : null;
+            if (!target) return;
+            IInspectInfoProvider provider = target.GetComponent<IInspectable>()?.GetInspectInfoProvider();
+            if (!(provider is GenericInspectInfoProvider) && !(provider is TrialGongInteraction)) return;
+            string key = ObjectIcons.KeyFor(target);
+            if (key == null || key == DroneIcon || key == TurretIcon) return;
+            InspectInfo info = provider.GetInfo();
+            titleToken = controller && TitleTokenField != null ? TitleTokenField.GetValue(controller) as LanguageTextMeshController : null;
+            if (info == null || string.IsNullOrEmpty(info.TitleToken) || !titleToken || titleToken.token != info.TitleToken) return;
+            inspected = target;
+            inspectedToken = info.TitleToken;
+            inspectedKey = key;
+        }
+
+        // Shows the object's icon while the panel still shows what it was opened for (its title): not after a click on
+        // the board's items, and not once the game shows other info. The game's async image may set its sprite again after a Show,
+        // so the swap is checked every frame, and the sprite it replaced is kept to put back.
+        private void UpdateIcon(bool wanted)
+        {
+            if (!iconVisual) return;
+            Sprite icon = null;
+            if (wanted && !clicked && inspected && titleToken && titleToken.token == inspectedToken)
+            {
+                icon = ObjectIcons.IconSprite(inspectedKey, ObjectIcons.IconWorldWidth);
+            }
+            if (icon)
+            {
+                if (iconVisual.sprite != icon)
+                {
+                    gameSprite = iconVisual.sprite;
+                    iconVisual.sprite = icon;
+                    shownIcon = icon;
+                }
+                return;
+            }
+            PutBackGameSprite();
+        }
+
+        private void PutBackGameSprite()
+        {
+            if (shownIcon && iconVisual && iconVisual.sprite == shownIcon)
+            {
+                iconVisual.sprite = gameSprite;
+            }
+            shownIcon = null;
+            gameSprite = null;
         }
 
         // Listens for clicks on icons the rows have added since the last frame; a row only adds and removes icons at its
@@ -567,6 +648,12 @@ namespace SevenUI
                 live = new Color(gameTitleColor.r, gameTitleColor.g, gameTitleColor.b, live.a);
             }
             titleShaded = false;
+            PutBackGameSprite();
+            inspected = null;
+            inspectedToken = null;
+            inspectedKey = null;
+            titleToken = null;
+            panelWasActive = false;
             restoreRecorded();
             Unwatch();
             box = null;

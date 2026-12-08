@@ -75,6 +75,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "scoreboard_inspect_stats_styled_labels", Stages.TitanicPlains, StatsStyledLabels);
             yield return new Scenario(1, "tier_colors_match_everywhere", Stages.TitanicPlains, TierColorsMatch);
             yield return new Scenario(1, "scoreboard_inspect_corruption_line", Stages.TitanicPlains, CorruptionLine);
+            yield return new Scenario(1, "scoreboard_inspect_object_icon", Stages.TitanicPlains, ObjectIcon);
         }
 
         // With the scoreboard open, the panel showing Alien Head: laid out and drawn as the canvas, in the item's tier color.
@@ -439,6 +440,77 @@ namespace SevenUI.Tests
             yield return h.Until(() => (problem = StatsProblem(h, item)) == null,
                 () => $"the column for one more, from the sidecar's button: {problem} {h.Diagnosis()}");
         }
+
+        // Tab beside a small chest: the panel shows SevenUI's chest icon; with InspectIcons off the game's picture, and the
+        // icon again when it is back on. An item shown in the panel after it keeps its own picture, and so does a
+        // multishop terminal, which describes the item inside it.
+        private static IEnumerator ObjectIcon(Harness h)
+        {
+            WithoutStats(h);
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.InspectIcons, true);
+            PurchaseInteraction chest = null;
+            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.SmallChest}", found => chest = found);
+            InspectInfo info = chest ? chest.GetComponent<IInspectable>()?.GetInspectInfoProvider()?.GetInfo() : null;
+            if (info == null) throw h.Skip("the small chest has no inspect info");
+            yield return ScoreboardSetUp.Open(h);
+            InspectPanelController controller = null;
+            yield return h.Until(() => (controller = Controller(h)) != null, "the scoreboard's inspect panel");
+            NoAutopause(h, controller);
+            Image visual = controller.InspectVisual;
+            const string ChestIcon = "SevenUI_chest";
+
+            yield return ShowBeside(h, controller, chest.gameObject, info);
+            yield return h.Until(() => SpriteName(visual) == ChestIcon,
+                () => $"the chest icon on the panel, not {SpriteName(visual)} {h.Diagnosis()}");
+            yield return h.Screenshot("scoreboard_inspect_object_icon");
+
+            h.SetConfig(SevenUIPlugin.Settings.InspectIcons, false);
+            yield return h.Until(() => visual.sprite && !SpriteName(visual).StartsWith("SevenUI_"),
+                () => $"the game's picture with InspectIcons off, not {SpriteName(visual)}");
+            h.SetConfig(SevenUIPlugin.Settings.InspectIcons, true);
+            yield return h.Until(() => SpriteName(visual) == ChestIcon,
+                () => $"the chest icon with InspectIcons back on, not {SpriteName(visual)}");
+
+            // Shown without the sidecar, as the tutorial does: not the chest any more.
+            controller.Show(RoR2Content.Items.AlienHead);
+            yield return h.Until(() => visual.sprite && !SpriteName(visual).StartsWith("SevenUI_"),
+                () => $"Alien Head's own picture after the chest, not {SpriteName(visual)}");
+
+            GameObject terminal = null;
+            yield return h.Spawned<ShopTerminalBehavior>($"{Commands.SpawnInteractable} {GameNames.Multishop}", found => terminal = found.gameObject);
+            // The terminal's item is rolled after it spawns; asked before, it throws.
+            IInspectInfoProvider terminalProvider = terminal ? terminal.GetComponent<IInspectable>()?.GetInspectInfoProvider() : null;
+            if (terminalProvider != null)
+            {
+                yield return h.Until(() => terminalProvider.CanBeInspected(), "the multishop terminal's item");
+            }
+            InspectInfo terminalInfo = terminalProvider?.GetInfo();
+            if (terminalInfo == null)
+            {
+                h.Log("the multishop terminal has no inspect info, so it isn't checked");
+                yield break;
+            }
+            yield return ShowBeside(h, controller, terminal, terminalInfo);
+            yield return h.Wait(SettleSeconds);
+            if (SpriteName(visual).StartsWith("SevenUI_")) throw h.Fail($"the multishop terminal shows {SpriteName(visual)}, not its item");
+        }
+
+        // What Tab does beside an object (HUD.ActivateScoreboard): the panel closed, then the object's info shown with
+        // the sidecar while it is the body's current interactable. The driver sets that in FixedUpdate, before this.
+        private static IEnumerator ShowBeside(Harness h, InspectPanelController controller, GameObject target, InspectInfo info)
+        {
+            controller.OnCloseButtonClicked();
+            yield return null;
+            CharacterBody body = Harness.LocalBody;
+            InteractionDriver driver = body ? body.GetComponent<InteractionDriver>() : null;
+            if (!driver) throw h.Fail("the player's body has no InteractionDriver");
+            driver.currentInteractable = target;
+            controller.Show(info, true);
+            yield return null;
+        }
+
+        private static string SpriteName(Image image) => image && image.sprite ? image.sprite.name : "none";
 
         // Your row's icon for the item on the board.
         private static ItemIcon OwnIcon(Harness h, ItemDef item)
