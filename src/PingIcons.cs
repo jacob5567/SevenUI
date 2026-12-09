@@ -143,6 +143,8 @@ namespace SevenUI
             if (swap != null) DestroyOverlay(swap);
             Sprite original = renderer.sprite;
             string key = keyOverride ?? (gameKind ? ObjectIcons.KindKeyFor(original) : ObjectIcons.KeyFor(target));
+            // An object SevenUI has no icon for, which the game marks with its question mark, gets SevenUI's.
+            if (key == null && ObjectIcons.IsGameQuestionMark(original)) key = ObjectIcons.QuestionMarkIcon;
             // The teleporter's marker and the ground ping's pin keep their own sprite's size (and the pin its place);
             // every other icon is the same size.
             bool pin = key == MovePinIcon;

@@ -12,6 +12,10 @@ namespace SevenUI
     internal static class ObjectIcons
     {
         private const string ResourcePrefix = "SevenUI.objecticons.";
+        // The game's question mark: the ping icon of objects it doesn't sort (PingIndicator.GetInteractableIcon) and the
+        // portrait of bodies without one (BodyCatalog gives them its default). SevenUI shows its own in its place.
+        private const string GameQuestionMark = "texMysteryIcon";
+        public const string QuestionMarkIcon = "unknown";
         private const string CloneSuffix = "(Clone)";
         // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
         // Every object icon is shown this size, whatever the game's own sprite was: its barrel icon is a third of it
@@ -172,7 +176,7 @@ namespace SevenUI
         // the question mark for the rest.
         public static readonly Dictionary<string, string> GameKindIcons = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            { "texMysteryIcon", "unknown" },
+            { GameQuestionMark, QuestionMarkIcon },
             { "texBarrelIcon", "barrel" },
             { "texShrineIconOutlined", "shrine" },
             { "texInventoryIconOutlined", "chest" },
@@ -213,6 +217,17 @@ namespace SevenUI
         {
             if (!gameSprite) return null;
             return GameKindIcons.TryGetValue(gameSprite.name, out string kind) ? kind : null;
+        }
+
+        // Whether a game sprite or texture is the game's question mark.
+        public static bool IsGameQuestionMark(UnityEngine.Object asset) => asset && asset.name == GameQuestionMark;
+
+        // The portrait to show for a body's: SevenUI's question mark in place of the game's, otherwise the body's own.
+        public static Texture Portrait(Texture gamePortrait)
+        {
+            if (!IsGameQuestionMark(gamePortrait)) return gamePortrait;
+            Texture2D own = Texture(QuestionMarkIcon);
+            return own ? own : gamePortrait;
         }
 
         // The prefab's name: Unity names a spawned copy "<prefab>(Clone)", and a stage's own copies placed in the

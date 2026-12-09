@@ -117,7 +117,7 @@ namespace SevenUI
             {
                 CharacterMaster master = hidden[i] ? hidden[i].sourceMaster : null;
                 CharacterBody body = master ? master.GetBody() : null;
-                Texture portrait = body ? body.portraitIcon : null;
+                Texture portrait = body ? ObjectIcons.Portrait(body.portraitIcon) : null;
                 if (portrait && !kinds.Contains(portrait))
                 {
                     kinds.Add(portrait);

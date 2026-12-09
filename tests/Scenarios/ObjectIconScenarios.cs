@@ -4,6 +4,7 @@ using ModTestRunner;
 using RoR2;
 using RoR2.UI;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 
@@ -17,6 +18,9 @@ namespace SevenUI.Tests
     {
         private const string IconPrefix = "SevenUI_";
         private const float IconTimeout = 3f;
+        private const string GameQuestionMarkKey = "RoR2/Base/Common/MiscIcons/texMysteryIcon.png";
+        // A name SevenUI's icon list doesn't know, prefix or suffix.
+        private const string UnlistedObjectName = "SevenUITestUnlisted";
         private const float RevealSeconds = 30f;
         private const float TintSettleSeconds = 0.2f;
         // The idle marker's fade between its two colors isn't a straight line in RGB (one frame measured 0.016 off it),
@@ -58,6 +62,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
             yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
+            yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -770,6 +775,79 @@ namespace SevenUI.Tests
                 names.Add(renderer && renderer.sprite ? renderer.sprite.name : "none");
             }
             return string.Join(", ", names);
+        }
+
+        // Where the game would show its question mark, SevenUI's shows: on the ping of an object SevenUI has no icon for
+        // and the game marks with the question mark, and on an ally card whose body has no portrait. Every vanilla
+        // object the game marks so has an icon of SevenUI's, so a barrel is renamed and given the question mark as its
+        // own ping icon; a summoned drone is given it as its portrait, as BodyCatalog does for a body without one.
+        private static IEnumerator QuestionMark(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            Sprite gameSprite = Addressables.LoadAssetAsync<Sprite>(GameQuestionMarkKey).WaitForCompletion();
+            Texture2D gameTexture = Addressables.LoadAssetAsync<Texture2D>(GameQuestionMarkKey).WaitForCompletion();
+            if (!gameSprite || !gameTexture) throw h.Fail($"no {GameQuestionMarkKey} to load");
+            string expected = IconPrefix + "unknown";
+
+            // A barrel: renamed, nothing else about it leads to an icon of SevenUI's (a chest has a picker, the item's).
+            SpecialObjectAttributes barrel = null;
+            yield return DrifterBag.Spawn(h, GameNames.Barrel, found => barrel = found);
+            if (!barrel) throw h.Fail($"{GameNames.Barrel} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(barrel));
+            GameObject target = barrel.transform.root.gameObject;
+            target.name = UnlistedObjectName;
+            PingInfoProvider provider = target.GetComponent<PingInfoProvider>() ?? target.AddComponent<PingInfoProvider>();
+            provider.pingIconOverride = gameSprite;
+            NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite,
+                () => $"a ping of {target.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == expected,
+                () => $"SevenUI's question mark on the ping, not {renderer.sprite.name} {h.Diagnosis()}", IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => renderer.sprite.name == gameSprite.name,
+                () => $"the game's question mark on the ping with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterBody body = null;
+            yield return h.Until(() => body = drones[0] ? drones[0].GetBody() : null, () => "the drone's body", IconTimeout);
+            Texture portrait = body.portraitIcon;
+            h.OnCleanup(() =>
+            {
+                if (body) body.portraitIcon = portrait;
+            });
+            body.portraitIcon = gameTexture;
+            RawImage image = null;
+            yield return h.Until(() => (image = AllyCardPortrait(h, drones[0])) && image.texture && image.texture.name == expected,
+                () => $"SevenUI's question mark on the drone's card, not {(image && image.texture ? image.texture.name : "none")} " +
+                      h.Diagnosis(), IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, false);
+            yield return h.Until(() => (image = AllyCardPortrait(h, drones[0])) && image.texture && image.texture.name == gameTexture.name,
+                () => $"the game's question mark on the drone's card with FlatPanels off, not " +
+                      $"{(image && image.texture ? image.texture.name : "none")}", IconTimeout);
+        }
+
+        private static RawImage AllyCardPortrait(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in SevenUIChecks.HudRoot(h).GetComponentsInChildren<AllyCardController>())
+            {
+                if (card.sourceMaster == master) return card.portraitIconImage;
+            }
+            return null;
         }
 
         private static string CardTexture(Harness h)

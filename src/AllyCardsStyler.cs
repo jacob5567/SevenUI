@@ -193,6 +193,10 @@ namespace SevenUI
                 hider.blocksRaycasts = true;
             }
             deadMarks.Restore();
+            foreach (AllyCardController card in cards)
+            {
+                PutBackPortrait(card);
+            }
             cards.Clear();
             names.Clear();
             Compact = false;
@@ -227,6 +231,7 @@ namespace SevenUI
             foreach (AllyCardController card in cards)
             {
                 ShowTier(card);
+                ShowPortrait(card);
             }
             float room = Room();
             float fullHeight = 0f;
@@ -756,6 +761,23 @@ namespace SevenUI
                 tierNames.Remove(card);
             }
             goneCards.Clear();
+        }
+
+        // An ally without a portrait shows SevenUI's question mark in place of the game's. The game writes the card's
+        // portrait only when its body or the body's portrait changes (AllyCardController.UpdateInfo), so it stays.
+        private static void ShowPortrait(AllyCardController card)
+        {
+            RawImage portrait = card ? card.portraitIconImage : null;
+            if (!portrait || !ObjectIcons.IsGameQuestionMark(portrait.texture)) return;
+            portrait.texture = ObjectIcons.Portrait(portrait.texture);
+        }
+
+        private static void PutBackPortrait(AllyCardController card)
+        {
+            RawImage portrait = card ? card.portraitIconImage : null;
+            CharacterBody body = card && card.sourceMaster ? card.sourceMaster.GetBody() : null;
+            if (!portrait || !body || !ObjectIcons.IsGameQuestionMark(body.portraitIcon)) return;
+            portrait.texture = body.portraitIcon;
         }
 
         private void StyleCard(AllyCardController card)

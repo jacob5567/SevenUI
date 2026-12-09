@@ -105,6 +105,12 @@ namespace SevenUI
             }
             if (shown.TryGetValue(card, out (GameObject Source, Texture2D Icon) last) && last.Source == source) return last.Icon;
             Texture2D icon = ObjectIcons.Texture(ObjectIcons.KeyFor(source));
+            // The game's own portrait, as the card shows it (BaggedCardController.InfoOverride): the question mark for a
+            // body without one, which gets SevenUI's.
+            Texture game = source && source == (card.sourcePassengerAttributes ? card.sourcePassengerAttributes.gameObject : null)
+                ? card.sourcePassengerAttributes.portraitIcon
+                : card.sourceBody ? card.sourceBody.portraitIcon : null;
+            if (!icon && ObjectIcons.IsGameQuestionMark(game)) icon = ObjectIcons.Texture(ObjectIcons.QuestionMarkIcon);
             shown[card] = (source, icon);
             if (SevenUIPlugin.Settings.DebugLogging.Value && source)
             {

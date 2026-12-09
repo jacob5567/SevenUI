@@ -310,7 +310,7 @@ namespace SevenUI
             bag = FindBag(source);
             Texture own = bagIcons ? ObjectIcons.Texture(ObjectIcons.KeyFor(source)) : null;
             Texture game = attributes ? attributes.portraitIcon : card.sourceBody ? card.sourceBody.portraitIcon : null;
-            iconTexture = own ? own : game;
+            iconTexture = own ? own : bagIcons ? ObjectIcons.Portrait(game) : game;
             shownMax = -1;
             shownMass = -1f;
         }

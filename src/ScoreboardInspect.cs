@@ -362,6 +362,13 @@ namespace SevenUI
             {
                 icon = ObjectIcons.IconSprite(inspectedKey, ObjectIcons.IconWorldWidth);
             }
+            // Anything else the game shows with its question mark (an undiscovered item, an object with no picture of
+            // its own) gets SevenUI's. The game's sprite is the one under SevenUI's icon while that is shown.
+            Sprite game = shownIcon && iconVisual.sprite == shownIcon ? gameSprite : iconVisual.sprite;
+            if (!icon && wanted && ObjectIcons.IsGameQuestionMark(game))
+            {
+                icon = ObjectIcons.IconSprite(ObjectIcons.QuestionMarkIcon, ObjectIcons.IconWorldWidth);
+            }
             if (icon)
             {
                 if (iconVisual.sprite != icon)
