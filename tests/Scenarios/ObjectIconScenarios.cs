@@ -26,7 +26,6 @@ namespace SevenUI.Tests
         private const int MultishopTerminals = 3;
         private const string TerminalIcon = "terminal";
         private const string PinIcon = "ping_pin";
-        private const string PinRingName = "SevenUI_PinRing";
         private const string ArrowIcon = "edge_arrow";
         private const string DeadIcon = "dead_mark";
         // How far ahead of the player the ground is pinged.
@@ -607,8 +606,8 @@ namespace SevenUI.Tests
             return null;
         }
 
-        // A ping of the ground shows the pin at the game's marker's size and place, its lines and its ring in the
-        // marker's own color. With GroundPingPin off, the game's running figure in its color, and no ring.
+        // A ping of the ground shows the pin at the game's marker's size and place, in the marker's own color. With
+        // GroundPingPin off, the game's running figure in its color.
         private static IEnumerator GroundPing(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -629,20 +628,11 @@ namespace SevenUI.Tests
                       h.Diagnosis(), IconTimeout);
             Sprite pin = renderer.sprite;
             Color pinColor = renderer.color;
-            SpriteRenderer ring = renderer.transform.Find(PinRingName)?.GetComponent<SpriteRenderer>();
-            if (!ring || !ring.sprite) throw h.Fail("the pin has no ring");
-            // Read now: the ring is destroyed with the setting off.
-            Color ringColor = ring.color;
 
             h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's marker on the ground ping with GroundPingPin off, not {renderer.sprite.name}", IconTimeout);
-            yield return h.Until(() => !renderer.transform.Find(PinRingName), "the pin's ring gone with GroundPingPin off",
-                IconTimeout);
-            if (pinColor != renderer.color || ringColor != renderer.color)
-            {
-                throw h.Fail($"the pin was {pinColor} and its ring {ringColor}, the game's marker {renderer.color}");
-            }
+            if (pinColor != renderer.color) throw h.Fail($"the pin was {pinColor}, the game's marker {renderer.color}");
             if (renderer.color == Color.white) throw h.Fail("the game's marker wasn't given back its color");
             float sizeError = Mathf.Abs(renderer.sprite.bounds.size.x - pin.bounds.size.x);
             if (sizeError > 0.001f * pin.bounds.size.x)
@@ -650,9 +640,9 @@ namespace SevenUI.Tests
                 throw h.Fail($"the pin is {pin.bounds.size.x:0.###} wide in the world, the game's marker " +
                              $"{renderer.sprite.bounds.size.x:0.###}");
             }
-            h.Log($"ground ping: the game's {renderer.sprite.name}, pin {pin.bounds.size.x:0.###} wide, ring {ringColor}");
+            h.Log($"ground ping: the game's {renderer.sprite.name}, pin {pin.bounds.size.x:0.###} wide, in {pinColor}");
             h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, true);
-            yield return h.Until(() => renderer.sprite.name == IconPrefix + PinIcon && renderer.transform.Find(PinRingName),
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + PinIcon,
                 () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
         }
 

@@ -39,10 +39,10 @@ TELEPORTER_MAX_SIDE = 27.5
 # The teleporter's marker parts, which share the teleporter's transform.
 TELEPORTER = "teleporter"
 TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
-# Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its lines, and ping_pin_ring, the ring
-# drawn over them in the ping's color), the arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68
-# canvas, pointing down as the game's does) and the dead ally mark (dead_mark).
-UNSCALED = ("bag_weight", "ping_pin", "ping_pin_ring", "edge_arrow", "dead_mark")
+# Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its head filled around a hole), the
+# arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68 canvas, pointing down as the game's does) and
+# the dead ally mark (dead_mark).
+UNSCALED = ("bag_weight", "ping_pin", "edge_arrow", "dead_mark")
 VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
 # A pixel counts as drawn above this alpha.
 ALPHA_THRESHOLD = 40

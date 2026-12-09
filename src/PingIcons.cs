@@ -36,11 +36,8 @@ namespace SevenUI
         // The child of TeleporterChargingPositionIndicator that holds the teleporter's icon; the other tinted sprite is
         // the arrow shown when it is off screen.
         private const string TeleporterSpriteName = "TeleporterSprite";
-        // The ground ping's marker: the pin's lines and the ring in its middle (a sprite of its own drawn over them), both
-        // in the color the game gave its marker (the prefab's green).
+        // The ground ping's marker, drawn in the color the game gave its marker (the prefab's green).
         private const string MovePinIcon = "ping_pin";
-        private const string MovePinRingIcon = "ping_pin_ring";
-        private const string MovePinRingName = "SevenUI_PinRing";
         // The game's marker for a ground ping, one of PingIndicator.defaultPingGameObjects.
         private const string MoveSpriteName = "texSprintIcon";
 
@@ -166,29 +163,20 @@ namespace SevenUI
             if (!swap.Icon) return;
             renderer.sprite = swap.Icon;
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
-            // The pin keeps the ping's tint, like the game's own marker.
+            // The pin, all one color, keeps the ping's tint like the game's own marker.
             if (!swap.KeepTint) renderer.color = Color.white;
-            if (key == TeleporterMarkerIcon)
-            {
-                swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width), OverlayName, Color.white);
-            }
-            else if (pin)
-            {
-                swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(MovePinRingIcon, width, pivot), MovePinRingName,
-                    swap.OriginalColor);
-            }
+            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width));
         }
 
-        // A sprite drawn just over the renderer's, at the same place and size, in the given color.
-        private static GameObject AddOverlay(SpriteRenderer renderer, Sprite sprite, string name, Color color)
+        // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.
+        private static GameObject AddOverlay(SpriteRenderer renderer, Sprite sprite)
         {
             if (!sprite) return null;
-            GameObject overlay = new GameObject(name);
+            GameObject overlay = new GameObject(OverlayName);
             overlay.layer = renderer.gameObject.layer;
             overlay.transform.SetParent(renderer.transform, false);
             SpriteRenderer dot = overlay.AddComponent<SpriteRenderer>();
             dot.sprite = sprite;
-            dot.color = color;
             dot.sharedMaterial = renderer.sharedMaterial;
             dot.sortingLayerID = renderer.sortingLayerID;
             dot.sortingOrder = renderer.sortingOrder + 1;
