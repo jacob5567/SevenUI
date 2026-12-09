@@ -124,6 +124,12 @@ namespace SevenUI.Tests
             ("WakeStop", null),
             ("Scrapper", "scrapper"),
             ("HallowedGroupPotentialPickup", "hallowpot"),
+            // The printers, by the tier each takes; a modded "Duplicator..." gets the plain printer.
+            ("Duplicator(Clone)", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.Text)),
+            ("DuplicatorLarge", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountUncommon)),
+            ("DuplicatorMilitary", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountLegendary)),
+            ("DuplicatorWild", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountBoss)),
+            ("DuplicatorModded", ObjectIcons.PrinterIcon),
         };
 
         private static IEnumerator CopyNames(Harness h)

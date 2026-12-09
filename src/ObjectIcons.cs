@@ -17,6 +17,13 @@ namespace SevenUI
         private const string GameQuestionMark = "texMysteryIcon";
         public const string QuestionMarkIcon = "unknown";
         private const string CloneSuffix = "(Clone)";
+        // A tinted icon's key: the plain icon's key, then this and the tint as RRGGBB ("item#7FD07F"). It is drawn from
+        // <key>_base (white lines) with <key>_accent over it in the tint (tools/render_object_icons.py, LAYERED).
+        private const char TintSeparator = '#';
+        private const string BaseLayer = "_base";
+        private const string AccentLayer = "_accent";
+        public const string ItemIcon = "item";
+        public const string PrinterIcon = "printer";
         // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
         // Every object icon is shown this size, whatever the game's own sprite was: its barrel icon is a third of it
         // (128 px at 150) and its question mark half (64 px at 50), which drew those objects' icons, lines included,
@@ -36,6 +43,12 @@ namespace SevenUI
             { "ScavBackpack", "sack" },
             { "ScavLunarBackpack", "sack" },
             { "Turret1Broken", "turret" },
+            // The printers, with a square in the color of the tier each takes (Jacob, 2026-12-08). A modded printer named
+            // Duplicator... gets the plain printer, from the prefix below.
+            { "Duplicator", Tinted(PrinterIcon, Palette.Text) },
+            { "DuplicatorLarge", Tinted(PrinterIcon, Palette.CountUncommon) },
+            { "DuplicatorMilitary", Tinted(PrinterIcon, Palette.CountLegendary) },
+            { "DuplicatorWild", Tinted(PrinterIcon, Palette.CountBoss) },
             { "Scrapper", "scrapper" },
             { "DroneScrapper", "scrapper" },
             { "DrifterHoard", "scrapper" },
@@ -180,7 +193,7 @@ namespace SevenUI
             { "texBarrelIcon", "barrel" },
             { "texShrineIconOutlined", "shrine" },
             { "texInventoryIconOutlined", "chest" },
-            { "texLootIconOutlined", "item" },
+            { "texLootIconOutlined", ItemIcon },
             { "texDroneIconOutlined", "drone" },
             { "texTeleporterIconOutlined", "teleporter" },
         };
@@ -205,11 +218,14 @@ namespace SevenUI
             }
             // The game's own sorting, for anything else (modded objects, objects added in an update).
             if (name.Contains("Shrine")) return "shrine";
-            if (target.GetComponent<GenericPickupController>() || target.GetComponent<PickupPickerController>()) return "item";
+            if (target.GetComponent<GenericPickupController>() || target.GetComponent<PickupPickerController>()) return ItemIcon;
             if (target.GetComponent<SummonMasterBehavior>()) return "drone";
             if (target.GetComponent<TeleporterInteraction>()) return "teleporter";
             return null;
         }
+
+        // A key for the icon drawn in a tint: the plain icon's lines with its accent in that color.
+        public static string Tinted(string key, Color tint) => key + TintSeparator + ColorUtility.ToHtmlStringRGB(tint);
 
         // The icon for the kind the game's marker sprite shows, or null to keep the game's sprite: an object's own ping
         // icon (PingInfoProvider.pingIconOverride) is already the game's choice.
@@ -289,21 +305,88 @@ namespace SevenUI
         // Mipmapped and trilinear, as the icons are drawn small and far below their 128 px.
         private static Texture2D Load(string key)
         {
-            byte[] bytes = UiFactory.ReadResource(ResourcePrefix + key + ".png");
-            if (bytes == null)
-            {
-                SevenUIPlugin.Log.LogError($"The object icon {key} is missing from the DLL");
-                return null;
-            }
-            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
-            if (!texture.LoadImage(bytes, true))
-            {
-                SevenUIPlugin.Log.LogError($"The object icon {key} couldn't be loaded");
-                return null;
-            }
+            int separator = key.IndexOf(TintSeparator);
+            Texture2D texture = separator < 0 ? Decode(key, true) : Compose(key.Substring(0, separator), key.Substring(separator + 1));
+            if (!texture) return null;
             texture.name = "SevenUI_" + key;
             texture.filterMode = FilterMode.Trilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
+            return texture;
+        }
+
+        // The plain icon's base layer with its accent layer over it, the accent's color multiplied by the tint (so a
+        // dark edge stays dark). Made once per key; the layers are only read here.
+        private static Texture2D Compose(string key, string hex)
+        {
+            if (!ColorUtility.TryParseHtmlString("#" + hex, out Color tint))
+            {
+                SevenUIPlugin.Log.LogError($"The object icon tint {hex} for {key} isn't a color");
+                return null;
+            }
+            Texture2D lines = Decode(key + BaseLayer, false);
+            Texture2D accent = Decode(key + AccentLayer, false);
+            try
+            {
+                if (!lines || !accent) return null;
+                if (lines.width != accent.width || lines.height != accent.height)
+                {
+                    SevenUIPlugin.Log.LogError($"The object icon {key}'s layers differ in size");
+                    return null;
+                }
+                Color32[] under = lines.GetPixels32();
+                Color32[] over = accent.GetPixels32();
+                Color32 tint32 = tint;
+                for (int i = 0; i < under.Length; i++)
+                {
+                    Color32 top = over[i];
+                    if (top.a == 0) continue;
+                    top.r = (byte)(top.r * tint32.r / byte.MaxValue);
+                    top.g = (byte)(top.g * tint32.g / byte.MaxValue);
+                    top.b = (byte)(top.b * tint32.b / byte.MaxValue);
+                    under[i] = Over(top, under[i]);
+                }
+                Texture2D texture = new Texture2D(lines.width, lines.height, TextureFormat.RGBA32, true);
+                texture.SetPixels32(under);
+                texture.Apply(true, true);
+                return texture;
+            }
+            finally
+            {
+                if (lines) UnityEngine.Object.Destroy(lines);
+                if (accent) UnityEngine.Object.Destroy(accent);
+            }
+        }
+
+        // Straight-alpha "over" of one pixel on another.
+        private static Color32 Over(Color32 top, Color32 bottom)
+        {
+            float topAlpha = top.a / 255f;
+            float bottomAlpha = bottom.a / 255f * (1f - topAlpha);
+            float alpha = topAlpha + bottomAlpha;
+            if (alpha <= 0f) return default;
+            return new Color32(
+                (byte)Mathf.RoundToInt((top.r * topAlpha + bottom.r * bottomAlpha) / alpha),
+                (byte)Mathf.RoundToInt((top.g * topAlpha + bottom.g * bottomAlpha) / alpha),
+                (byte)Mathf.RoundToInt((top.b * topAlpha + bottom.b * bottomAlpha) / alpha),
+                (byte)Mathf.RoundToInt(alpha * 255f));
+        }
+
+        // An embedded PNG; read-only on the GPU unless it is a layer to compose.
+        private static Texture2D Decode(string name, bool final)
+        {
+            byte[] bytes = UiFactory.ReadResource(ResourcePrefix + name + ".png");
+            if (bytes == null)
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {name} is missing from the DLL");
+                return null;
+            }
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, final);
+            if (!texture.LoadImage(bytes, final))
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {name} couldn't be loaded");
+                UnityEngine.Object.Destroy(texture);
+                return null;
+            }
             return texture;
         }
     }
