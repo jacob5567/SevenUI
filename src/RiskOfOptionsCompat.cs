@@ -51,6 +51,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.GroundPingPin));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.EdgeArrows));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DeadAllyMark));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DroneUpgradeMark));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));

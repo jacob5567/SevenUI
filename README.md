@@ -79,6 +79,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `GroundPingPin` | true | Show a map pin on a ping of the ground ("wants to move here") in place of the game's running figure. Off shows the game's. Only with `PingIcons` on. |
 | `EdgeArrows` | true | Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, the teleporter and others, in each one's own color. Off shows the game's chevrons. Only with `FlatPanels` on. |
 | `DeadAllyMark` | true | Show SevenUI's red X over a dead ally's portrait on the ally cards. Off shows the game's. Only with `FlatPanels` on. |
+| `DroneUpgradeMark` | true | Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone Parts, Box of Dynamite). Off shows the game's. Only with `FlatPanels` on. |
 | `DebugLogging` | false | Log extra detail, and enable the dump key. |
 | `DumpKey` | F8 | With `DebugLogging` on, log each HUD's fonts and what the mod restyled. |
 

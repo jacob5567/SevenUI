@@ -32,6 +32,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> GroundPingPin;
         public readonly ConfigEntry<bool> EdgeArrows;
         public readonly ConfigEntry<bool> DeadAllyMark;
+        public readonly ConfigEntry<bool> DroneUpgradeMark;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -117,6 +118,9 @@ namespace SevenUI
             DeadAllyMark = config.Bind("Icons", "DeadAllyMark", true,
                 "Show SevenUI's red X over a dead ally's portrait on the ally cards. Off shows the game's. " +
                 "Only with FlatPanels on.");
+            DroneUpgradeMark = config.Bind("Icons", "DroneUpgradeMark", true,
+                "Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone " +
+                "Parts, Box of Dynamite). Off shows the game's. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,

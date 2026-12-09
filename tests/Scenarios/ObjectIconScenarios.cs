@@ -13,7 +13,7 @@ namespace SevenUI.Tests
     // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
     // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the markers
     // drawn in the same style: the ground ping's pin (PingIcons), the screen-edge arrows (EdgeArrows) and the dead ally
-    // mark (AllyDeadMarks).
+    // mark and the drone upgrade arrow (AllyBadgeSprites).
     internal static class ObjectIconScenarios
     {
         private const string IconPrefix = "SevenUI_";
@@ -32,6 +32,7 @@ namespace SevenUI.Tests
         private const string PinIcon = "ping_pin";
         private const string ArrowIcon = "edge_arrow";
         private const string DeadIcon = "dead_mark";
+        private const string DroneUpgradeIcon = "drone_upgrade";
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
         // The game destroys a dead drone's master a second after its death; well past that.
@@ -64,6 +65,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
             yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
+            yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -740,6 +742,51 @@ namespace SevenUI.Tests
                                        dead.sprite.name == IconPrefix + DeadIcon,
                 () => $"SevenUI's dead mark shown on the dead drone's card {h.Diagnosis()}", DeathTimeout);
             yield return h.Screenshot("dead_mark");
+        }
+
+        // A drone given an item shows the game's upgrade badge on its card (CharacterBody.CheckDroneHasItems sets
+        // BodyFlags.DroneHasItems, as the Drone Upgrade Station's items do); SevenUI's arrow is drawn in its place,
+        // untinted and keeping its shape, and the game's comes back with DroneUpgradeMark off.
+        private static IEnumerator DroneUpgrade(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, true);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterMaster drone = drones[0];
+            ItemIndex item = ItemCatalog.FindItemIndex(GameNames.Syringe);
+            if (item == ItemIndex.None) throw h.Fail($"no item named {GameNames.Syringe}");
+            drone.inventory.GiveItemPermanent(item);
+            Image badge = null;
+            yield return h.Until(() => (badge = DroneUpgradeImage(h, drone)) && badge.gameObject.activeInHierarchy &&
+                                       badge.sprite && badge.sprite.name == IconPrefix + DroneUpgradeIcon,
+                () => $"SevenUI's upgrade arrow on the drone's card, not " +
+                      $"{(badge && badge.sprite ? badge.sprite.name : "nothing")} (shown: {badge && badge.gameObject.activeInHierarchy}) " +
+                      h.Diagnosis(), IconTimeout);
+            if (badge.color != Color.white) throw h.Fail($"the upgrade arrow is tinted {badge.color}");
+            if (!badge.preserveAspect) throw h.Fail("the upgrade arrow is stretched to the game's badge's shape");
+
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, false);
+            yield return h.Until(() => !badge.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's upgrade badge with DroneUpgradeMark off, not {badge.sprite.name}", IconTimeout);
+            h.Log($"upgrade badge: the game's {badge.sprite.name}");
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, true);
+            yield return h.Until(() => badge.sprite.name == IconPrefix + DroneUpgradeIcon,
+                () => $"SevenUI's upgrade arrow with DroneUpgradeMark back on, not {badge.sprite.name}", IconTimeout);
+            yield return h.Screenshot("drone_upgrade");
+        }
+
+        private static Image DroneUpgradeImage(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in AllyCardChecks.Cards(h))
+            {
+                if (card && card.sourceMaster == master && card.droneItemIndicatorObj)
+                {
+                    return card.droneItemIndicatorObj.GetComponent<Image>();
+                }
+            }
+            return null;
         }
 
         private static Image DeadImage(Harness h, CharacterMaster master)
