@@ -29,6 +29,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RadarGameKinds;
         public readonly ConfigEntry<bool> InspectIcons;
         public readonly ConfigEntry<bool> GroundPingPin;
+        public readonly ConfigEntry<bool> EdgeArrows;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -105,6 +106,9 @@ namespace SevenUI
             GroundPingPin = config.Bind("Icons", "GroundPingPin", true,
                 "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
                 "Off shows the game's. Only with PingIcons on.");
+            EdgeArrows = config.Bind("Icons", "EdgeArrows", true,
+                "Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, " +
+                "the teleporter and others, in each one's own color. Off shows the game's chevrons. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,

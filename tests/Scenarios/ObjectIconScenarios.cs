@@ -9,8 +9,8 @@ using UnityEngine.Networking;
 namespace SevenUI.Tests
 {
     // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
-    // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the ground
-    // ping's pin, drawn in the same style (PingIcons).
+    // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the markers
+    // drawn in the same style: the ground ping's pin (PingIcons) and the screen-edge arrows (EdgeArrows).
     internal static class ObjectIconScenarios
     {
         private const string IconPrefix = "SevenUI_";
@@ -25,6 +25,7 @@ namespace SevenUI.Tests
         private const string TerminalIcon = "terminal";
         private const string PinIcon = "ping_pin";
         private const string PinRingName = "SevenUI_PinRing";
+        private const string ArrowIcon = "edge_arrow";
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
 
@@ -51,6 +52,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
             yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
             yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
+            yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -648,6 +650,58 @@ namespace SevenUI.Tests
                 () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
         }
 
+        // A Radar Scanner marker's edge arrow (PoiPositionIndicator's chevrons) shows SevenUI's arrow at the game's
+        // chevron's width, keeping the game's tint; with EdgeArrows off, the game's chevrons.
+        private static IEnumerator EdgeArrows(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, true);
+            SpecialObjectAttributes shrine = null;
+            yield return DrifterBag.Spawn(h, GameNames.ShrineOfChance, found => shrine = found);
+            if (!shrine) throw h.Fail($"{GameNames.ShrineOfChance} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(shrine));
+            GameObject target = shrine.transform.root.gameObject;
+            ChestRevealer.RevealedObject.RevealObject(target, RevealSeconds);
+            h.OnCleanup(() =>
+            {
+                if (target && target.GetComponent<ChestRevealer.RevealedObject>())
+                {
+                    Object.Destroy(target.GetComponent<ChestRevealer.RevealedObject>());
+                }
+            });
+            PositionIndicator indicator = null;
+            yield return h.Until(() => (indicator = MarkerIndicator(target)) && indicator.outsideViewObject,
+                () => $"a radar marker with an edge arrow on {target.name} {h.Diagnosis()}", IconTimeout);
+            List<SpriteRenderer> arrows = new List<SpriteRenderer>();
+            indicator.outsideViewObject.GetComponentsInChildren(true, arrows);
+            if (arrows.Count == 0) throw h.Fail("the radar marker's edge arrow has no sprites");
+            yield return h.Until(() => arrows.TrueForAll(arrow => arrow.sprite && arrow.sprite.name == IconPrefix + ArrowIcon),
+                () => $"SevenUI's arrow on every edge sprite, not {SpriteNames(arrows)}", IconTimeout);
+            var icons = new Dictionary<SpriteRenderer, Sprite>();
+            foreach (SpriteRenderer arrow in arrows)
+            {
+                icons[arrow] = arrow.sprite;
+                if (arrow.color == Color.white) throw h.Fail($"the edge arrow {arrow.name} lost the game's tint");
+            }
+
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, false);
+            yield return h.Until(() => arrows.TrueForAll(arrow => !arrow.sprite.name.StartsWith(IconPrefix)),
+                () => $"the game's chevrons with EdgeArrows off, not {SpriteNames(arrows)}", IconTimeout);
+            foreach (SpriteRenderer arrow in arrows)
+            {
+                float error = Mathf.Abs(arrow.sprite.bounds.size.x - icons[arrow].bounds.size.x);
+                if (error > 0.001f * arrow.sprite.bounds.size.x)
+                {
+                    throw h.Fail($"the edge arrow {arrow.name} is {icons[arrow].bounds.size.x:0.###} wide, the game's " +
+                                 $"{arrow.sprite.bounds.size.x:0.###}");
+                }
+            }
+            h.Log($"edge arrows: {arrows.Count} sprites, the game's {SpriteNames(arrows)}");
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, true);
+            yield return h.Until(() => arrows.TrueForAll(arrow => arrow.sprite.name == IconPrefix + ArrowIcon),
+                () => $"SevenUI's arrow with EdgeArrows back on, not {SpriteNames(arrows)}", IconTimeout);
+        }
+
         private static SpriteRenderer GroundPingRenderer()
         {
             foreach (PingIndicator ping in PingIndicator.instancesList)
@@ -660,6 +714,25 @@ namespace SevenUI.Tests
                 }
             }
             return null;
+        }
+
+        private static PositionIndicator MarkerIndicator(GameObject target)
+        {
+            foreach (PositionIndicator indicator in PositionIndicator.instancesList)
+            {
+                if (indicator && indicator.targetTransform == target.transform) return indicator;
+            }
+            return null;
+        }
+
+        private static string SpriteNames(List<SpriteRenderer> renderers)
+        {
+            List<string> names = new List<string>();
+            foreach (SpriteRenderer renderer in renderers)
+            {
+                names.Add(renderer && renderer.sprite ? renderer.sprite.name : "none");
+            }
+            return string.Join(", ", names);
         }
 
         private static string CardTexture(Harness h)

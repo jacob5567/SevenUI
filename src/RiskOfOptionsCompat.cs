@@ -48,6 +48,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RadarGameKinds));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.InspectIcons));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.GroundPingPin));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.EdgeArrows));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));
