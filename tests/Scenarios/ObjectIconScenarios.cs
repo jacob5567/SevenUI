@@ -63,6 +63,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
+            yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -860,6 +861,49 @@ namespace SevenUI.Tests
         {
             BaggedCardController card = DrifterBag.FindCard(h);
             return card && card.portraitIconImage && card.portraitIconImage.texture ? card.portraitIconImage.texture.name : null;
+        }
+
+        // Dropped items, and the gem color each one's bag should take: its tier's as SevenUI shows it.
+        private static readonly (string Name, Color Tier)[] ItemTierCases =
+        {
+            (GameNames.Syringe, Palette.Text),
+            (GameNames.Knurl, Palette.CountBoss),
+            (GameNames.Fruit, Palette.Equipment),
+        };
+
+        // A ping of a dropped item shows the bag with its gem in the item's tier color, a different icon per tier.
+        private static IEnumerator ItemTier(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            foreach ((string name, Color tier) in ItemTierCases)
+            {
+                GenericPickupController pickup = h.SpawnPickup(name);
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                GameObject target = pickup.gameObject;
+                NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+                if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+                pinger.SetCurrentPing(new PingerController.PingInfo
+                {
+                    active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+                });
+                string expected = IconPrefix + ObjectIcons.Tinted(ObjectIcons.ItemIcon, tier);
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                    () => $"{expected} on a ping of {name}, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                h.Log($"{name} -> {renderer.sprite.name}");
+                pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                Object.Destroy(target);
+                yield return null;
+            }
         }
 
         private static SpriteRenderer PingRenderer(GameObject target)

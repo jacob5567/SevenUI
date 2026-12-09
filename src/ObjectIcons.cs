@@ -218,7 +218,9 @@ namespace SevenUI
             }
             // The game's own sorting, for anything else (modded objects, objects added in an update).
             if (name.Contains("Shrine")) return "shrine";
-            if (target.GetComponent<GenericPickupController>() || target.GetComponent<PickupPickerController>()) return ItemIcon;
+            GenericPickupController pickup = target.GetComponent<GenericPickupController>();
+            if (pickup) return PickupKey(pickup);
+            if (target.GetComponent<PickupPickerController>()) return ItemIcon;
             if (target.GetComponent<SummonMasterBehavior>()) return "drone";
             if (target.GetComponent<TeleporterInteraction>()) return "teleporter";
             return null;
@@ -226,6 +228,15 @@ namespace SevenUI
 
         // A key for the icon drawn in a tint: the plain icon's lines with its accent in that color.
         public static string Tinted(string key, Color tint) => key + TintSeparator + ColorUtility.ToHtmlStringRGB(tint);
+
+        // A dropped item's bag with its gem in the tier's color as SevenUI shows it (the pickup's base color through
+        // GameColors). The pickup is synced (GenericPickupController's pickup state is a SyncVar), and the game shows its
+        // tier in the world anyway, by its color and beam. With no pickup yet, the plain bag.
+        public static string PickupKey(GenericPickupController pickup)
+        {
+            PickupDef def = pickup ? PickupCatalog.GetPickupDef(pickup.pickup.pickupIndex) : null;
+            return def != null ? Tinted(ItemIcon, GameColors.ToCanvas(def.baseColor)) : ItemIcon;
+        }
 
         // The icon for the kind the game's marker sprite shows, or null to keep the game's sprite: an object's own ping
         // icon (PingInfoProvider.pingIconOverride) is already the game's choice.
