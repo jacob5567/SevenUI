@@ -1,0 +1,883 @@
+using System.Collections;
+using System.Collections.Generic;
+using ModTestRunner;
+using RoR2;
+using RoR2.UI;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.Networking;
+using UnityEngine.UI;
+
+namespace SevenUI.Tests
+{
+    // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
+    // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the markers
+    // drawn in the same style: the ground ping's pin (PingIcons), the screen-edge arrows (EdgeArrows) and the dead ally
+    // mark (AllyDeadMarks).
+    internal static class ObjectIconScenarios
+    {
+        private const string IconPrefix = "SevenUI_";
+        private const float IconTimeout = 3f;
+        private const string GameQuestionMarkKey = "RoR2/Base/Common/MiscIcons/texMysteryIcon.png";
+        // A name SevenUI's icon list doesn't know, prefix or suffix.
+        private const string UnlistedObjectName = "SevenUITestUnlisted";
+        private const float RevealSeconds = 30f;
+        private const float TintSettleSeconds = 0.2f;
+        // The idle marker's fade between its two colors isn't a straight line in RGB (one frame measured 0.016 off it),
+        // so this is loose; white, which the mod's own untinting would give, is far outside it.
+        private const float TintTolerance = 0.03f;
+        private const string TeleporterSprite = "TeleporterSprite";
+        private const int MultishopTerminals = 3;
+        private const string TerminalIcon = "terminal";
+        private const string PinIcon = "ping_pin";
+        private const string ArrowIcon = "edge_arrow";
+        private const string DeadIcon = "dead_mark";
+        // How far ahead of the player the ground is pinged.
+        private const float GroundPingDistance = 5f;
+        // The game destroys a dead drone's master a second after its death; well past that.
+        private const float DeathTimeout = 5f;
+
+        // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
+        private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
+        {
+            { GameNames.SmallChest, "chest" },
+            { GameNames.Barrel, "barrel" },
+            { GameNames.ShrineOfChance, "chance" },
+            { GameNames.BrokenDrone, "drone" },
+            { GameNames.LunarPod, "lunar" },
+            { GameNames.Multishop, "multishop" },
+        };
+
+        public static IEnumerable<Scenario> All()
+        {
+            yield return new Scenario(1, "object_icons_bag", Stages.TitanicPlains, Bag);
+            yield return new Scenario(1, "object_icons_bag_multishop", Stages.TitanicPlains, BagMultishop);
+            yield return new Scenario(1, "object_icons_ping", Stages.TitanicPlains, Ping);
+            yield return new Scenario(1, "object_icons_radar", Stages.TitanicPlains, Radar);
+            yield return new Scenario(1, "object_icons_radar_game_kinds", Stages.TitanicPlains, RadarGameKinds);
+            yield return new Scenario(1, "object_icons_teleporter", Stages.TitanicPlains, Teleporter);
+            yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
+            yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
+            yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
+            yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
+            yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
+            yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
+            yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
+        }
+
+        // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
+        // game's icon, and its own again when turned back on.
+        // A stage's own copies of a prefab are named "<prefab> (1)" and so on; they get the prefab's icon, not that of
+        // a shorter prefix (ShrineCombatCollective (1) once showed the Shrine of Combat's icon).
+        private static readonly (string Name, string Key)[] CopyNameCases =
+        {
+            ("ShrineCombatCollective (1)", "collective"),
+            ("ShrineCombatCollective (12)(Clone)", "collective"),
+            ("Geode (2)", "geode"),
+            ("ShrineCombat (1)", "combat"),
+            ("Chest1 (3)", "chest"),
+            ("Barrel1(Clone)", "barrel"),
+            ("Barrel1 (a)", null),
+        };
+
+        // The objects drawn from the alternates page (2026-12-07), and the ones sent to the question mark or another
+        // object's icon. Each name maps to its key, and each key's icon is in the DLL.
+        private static readonly (string Name, string Key)[] NameCases =
+        {
+            ("GLPressurePlate", "plate"),
+            ("Sconce", "sconce"),
+            ("PortalDialerButton", "dialer"),
+            ("LunarCauldron, WhiteToGreen(Clone)", "lunarcauldron"),
+            ("LunarCauldron, GreenToRed Variant", "lunarcauldron"),
+            ("HallowedCauldron2", "hallowcauldron"),
+            ("PageDieCauldron", "hallowcauldron"),
+            ("MoonBatteryMass", "pillar"),
+            ("SurvivorPodBatteryPanel", "pod"),
+            ("TripleDroneShop", "droneshop"),
+            ("FrogInteractable", "frog"),
+            ("NewtStatue (1)", "newt"),
+            ("PortalShop(Clone)", "portal"),
+            ("PortalArena", "portal"),
+            ("DeepVoidPortal", "portal"),
+            ("PM DestinationPortal", "portal"),
+            ("TrialGong", "gong"),
+            ("VendingMachineProjectile(Clone)", "vending"),
+            ("ChefWok, WhitesAndGreens", "wok"),
+            ("InfiniteTowerSafeWardAwaitingInteraction", "focus"),
+            ("NullSafeWard", "cellvent"),
+            ("ChampRushAltar", "altar"),
+            ("DeepVoidPortalBattery", "voidsignal"),
+            ("CoinSlotStatue", "coffer"),
+            ("CoinSlotStatue_SH_PostBossPuzzle", "coffer"),
+            ("PowerPedestal_Cube", "matrix"),
+            ("PowerCubeVaultSecret", "matrix"),
+            ("PowerPedestal_Orb", "ocular"),
+            ("PowerPyramidVault", "sentry"),
+            ("Access Codes Node", "node"),
+            ("AccessCodesNodeON", "node"),
+            ("GoldshoresBeacon", "geode"),
+            ("FriendUnitUnlockInteractable", "unknown"),
+            ("DrifterBagChest", "unknown"),
+            ("ChaosModeActivator", "unknown"),
+            ("LockedMage", "unknown"),
+            ("TreebotUnlockInteractable", "unknown"),
+            ("WakeStop", null),
+            ("Scrapper", "scrapper"),
+            ("HallowedGroupPotentialPickup", "hallowpot"),
+        };
+
+        private static IEnumerator CopyNames(Harness h)
+        {
+            CheckNames(h, CopyNameCases, false);
+            yield break;
+        }
+
+        private static IEnumerator Names(Harness h)
+        {
+            CheckNames(h, NameCases, true);
+            yield break;
+        }
+
+        private static void CheckNames(Harness h, (string Name, string Key)[] cases, bool checkTextures)
+        {
+            foreach ((string name, string expected) in cases)
+            {
+                GameObject probe = new GameObject(name);
+                string key;
+                try
+                {
+                    key = ObjectIcons.KeyFor(probe);
+                }
+                finally
+                {
+                    Object.Destroy(probe);
+                }
+                if (key != expected) throw h.Fail($"\"{name}\" got icon {key ?? "none"}, expected {expected ?? "none"}");
+                if (checkTextures && key != null && !ObjectIcons.Texture(key)) throw h.Fail($"the {key} icon is missing from the DLL");
+                h.Log($"\"{name}\" -> {key ?? "none"}");
+            }
+        }
+
+        private static IEnumerator Bag(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, true);
+            yield return ScreenshotScenarios.TurnInto(h, GameNames.Drifter);
+            CharacterBody body = Harness.LocalBody;
+            DrifterBagController bag = body.GetComponent<DrifterBagController>();
+            if (!bag) throw h.Fail("the Drifter has no DrifterBagController");
+            GenericSkill repossess = DrifterBag.FindRepossess(h, body);
+            h.OnCleanup(() =>
+            {
+                if (bag && bag.bagFull) bag.ResetBaggedObject();
+            });
+            int checkedKinds = 0;
+            bool toggled = false;
+            foreach (string kind in DrifterBag.Kinds)
+            {
+                SpecialObjectAttributes spawned = null;
+                yield return DrifterBag.Spawn(h, kind, found => spawned = found);
+                if (!spawned)
+                {
+                    h.Log($"{kind} spawned nothing the bag takes; skipped");
+                    continue;
+                }
+                h.OnCleanup(() => DrifterBag.Discard(spawned));
+                string problem = null;
+                yield return DrifterBag.Grab(h, repossess, bag, spawned, reason => problem = reason);
+                if (problem != null)
+                {
+                    h.Log($"{kind} not grabbed: {problem}");
+                    DrifterBag.Discard(spawned);
+                    continue;
+                }
+                string expected = IconPrefix + BagIcons[kind];
+                yield return h.Until(() => CardTexture(h) == expected,
+                    () => $"the bag card showing {expected} for {spawned.name}, not {CardTexture(h)} {h.Diagnosis()}", IconTimeout);
+                checkedKinds++;
+                if (!toggled)
+                {
+                    toggled = true;
+                    h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, false);
+                    yield return h.Until(() => CardTexture(h) != null && !CardTexture(h).StartsWith(IconPrefix),
+                        () => $"the game's icon on the bag card with DrifterBagIcons off, not {CardTexture(h)}", IconTimeout);
+                    h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, true);
+                    yield return h.Until(() => CardTexture(h) == expected,
+                        () => $"{expected} on the bag card with DrifterBagIcons back on, not {CardTexture(h)}", IconTimeout);
+                }
+                yield return DrifterBag.Empty(h, repossess, bag);
+                DrifterBag.Discard(spawned);
+            }
+            if (checkedKinds == 0) throw h.Skip("nothing could be put in the Drifter's bag");
+            h.Log($"{checkedKinds} of {DrifterBag.Kinds.Length} kinds checked on the bag card");
+        }
+
+        // As Drifter: grabbing a multishop takes the whole shop (MultiShopController makes its terminals children of the
+        // shop's SpecialObjectAttributes), and the card shows the multishop icon; a ping of one terminal shows the
+        // single-terminal icon. Logs the shop's mass and durability.
+        private static IEnumerator BagMultishop(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagIcons, true);
+            yield return ScreenshotScenarios.TurnInto(h, GameNames.Drifter);
+            CharacterBody body = Harness.LocalBody;
+            DrifterBagController bag = body.GetComponent<DrifterBagController>();
+            if (!bag) throw h.Fail("the Drifter has no DrifterBagController");
+            GenericSkill repossess = DrifterBag.FindRepossess(h, body);
+            h.OnCleanup(() =>
+            {
+                if (bag && bag.bagFull) bag.ResetBaggedObject();
+            });
+
+            SpecialObjectAttributes spawned = null;
+            yield return DrifterBag.Spawn(h, GameNames.Multishop, found => spawned = found);
+            if (!spawned) throw h.Skip($"{GameNames.Multishop} spawned nothing the bag takes");
+            h.OnCleanup(() => DrifterBag.Discard(spawned));
+            SpecialObjectAttributes shop = spawned.transform.root.GetComponent<SpecialObjectAttributes>();
+            if (!shop || !shop.GetComponent<MultiShopController>())
+            {
+                throw h.Fail($"the multishop's root {spawned.transform.root.name} has no SpecialObjectAttributes or MultiShopController");
+            }
+            yield return h.Until(() => shop.childSpecialObjectAttributes.Count >= MultishopTerminals,
+                () => $"{MultishopTerminals} terminals linked to {shop.name}, not {shop.childSpecialObjectAttributes.Count}", IconTimeout);
+
+            // One terminal on its own (a ping) shows the single-terminal icon, not the whole shop's.
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            GameObject terminal = shop.childSpecialObjectAttributes[0].gameObject;
+            NetworkIdentity identity = terminal.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{terminal.name} has no NetworkIdentity to ping");
+            // The ping names the terminal's item, so wait for it: pinging before then throws in other mods' ping
+            // hooks (PingChat).
+            ShopTerminalBehavior shopTerminal = terminal.GetComponent<ShopTerminalBehavior>();
+            yield return h.Until(() => shopTerminal && shopTerminal.CurrentPickup().pickupIndex.isValid,
+                () => $"an item in {terminal.name}", IconTimeout);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = terminal.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(terminal)) && renderer.sprite,
+                () => $"a ping of {terminal.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + TerminalIcon,
+                () => $"the {TerminalIcon} icon on the ping of {terminal.name}, not {renderer.sprite.name}", IconTimeout);
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+
+            string problem = null;
+            yield return DrifterBag.Grab(h, repossess, bag, shop, reason => problem = reason);
+            if (problem != null) throw h.Fail($"the whole multishop not grabbed: {problem}");
+            string expected = IconPrefix + BagIcons[GameNames.Multishop];
+            yield return h.Until(() => CardTexture(h) == expected,
+                () => $"the bag card showing {expected} for {shop.name}, not {CardTexture(h)} {h.Diagnosis()}", IconTimeout);
+            h.Log($"{shop.name} in the bag: mass {bag.baggedMass}, durability {shop.durability} of {shop.maxDurability}, " +
+                  $"{shop.childSpecialObjectAttributes.Count} terminals");
+            yield return DrifterBag.Empty(h, repossess, bag);
+        }
+
+        // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite. A
+        // barrel's icon is the same size as the chest's, though the game's barrel sprite is a third of that.
+        private static IEnumerator Ping(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            SpecialObjectAttributes chest = null;
+            yield return DrifterBag.Spawn(h, GameNames.SmallChest, found => chest = found);
+            if (!chest) throw h.Fail($"{GameNames.SmallChest} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(chest));
+            GameObject target = chest.transform.root.gameObject;
+            NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            // As AttemptPing does on a hit, without aiming: the host owns its ping.
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite,
+                () => $"a ping of {target.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + "chest",
+                () => $"the chest icon on the ping, not {renderer.sprite.name}", IconTimeout);
+            Sprite icon = renderer.sprite;
+
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's icon on the ping with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+            float sizeError = Mathf.Abs(renderer.sprite.bounds.size.x - icon.bounds.size.x);
+            if (sizeError > 0.001f * icon.bounds.size.x)
+            {
+                throw h.Fail($"the ping's icon is {icon.bounds.size.x:0.###} wide in the world, the game's " +
+                             $"{renderer.sprite.bounds.size.x:0.###}");
+            }
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + "chest",
+                () => $"the chest icon on the ping with PingIcons back on, not {renderer.sprite.name}", IconTimeout);
+
+            SpecialObjectAttributes barrel = null;
+            yield return DrifterBag.Spawn(h, GameNames.Barrel, found => barrel = found);
+            if (!barrel) throw h.Fail($"{GameNames.Barrel} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(barrel));
+            GameObject barrelTarget = barrel.transform.root.gameObject;
+            NetworkIdentity barrelIdentity = barrelTarget.GetComponent<NetworkIdentity>();
+            if (!barrelIdentity) throw h.Fail($"{barrelTarget.name} has no NetworkIdentity to ping");
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = barrelTarget.transform.position, normal = Vector3.up, targetNetworkIdentity = barrelIdentity,
+            });
+            SpriteRenderer barrelRenderer = null;
+            yield return h.Until(() => (barrelRenderer = PingRenderer(barrelTarget)) && barrelRenderer.sprite &&
+                                       barrelRenderer.sprite.name == IconPrefix + "barrel",
+                () => $"the barrel icon on a ping of {barrelTarget.name}, not " +
+                      $"{(barrelRenderer && barrelRenderer.sprite ? barrelRenderer.sprite.name : "nothing")}", IconTimeout);
+            float barrelError = Mathf.Abs(barrelRenderer.sprite.rect.width / barrelRenderer.sprite.pixelsPerUnit -
+                                          icon.rect.width / icon.pixelsPerUnit);
+            if (barrelError > 0.001f * icon.bounds.size.x)
+            {
+                throw h.Fail($"the barrel's icon is {barrelRenderer.sprite.rect.width / barrelRenderer.sprite.pixelsPerUnit:0.###} " +
+                             $"wide in the world, the chest's {icon.rect.width / icon.pixelsPerUnit:0.###}");
+            }
+            h.Log($"barrel and chest icons both {icon.rect.width / icon.pixelsPerUnit:0.###} wide in the world");
+        }
+
+        // A Radar Scanner marker on a Shrine of Chance shows its icon (the reveal the scanner's pulse makes, on one object).
+        private static IEnumerator Radar(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
+            SpecialObjectAttributes shrine = null;
+            yield return DrifterBag.Spawn(h, GameNames.ShrineOfChance, found => shrine = found);
+            if (!shrine) throw h.Fail($"{GameNames.ShrineOfChance} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(shrine));
+            GameObject target = shrine.transform.root.gameObject;
+            ChestRevealer.RevealedObject.RevealObject(target, RevealSeconds);
+            h.OnCleanup(() =>
+            {
+                if (target && target.GetComponent<ChestRevealer.RevealedObject>())
+                {
+                    Object.Destroy(target.GetComponent<ChestRevealer.RevealedObject>());
+                }
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = MarkerRenderer(target)) && renderer.sprite,
+                () => $"a radar marker on {target.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + "chance",
+                () => $"the Shrine of Chance icon on the radar marker, not {renderer.sprite.name}", IconTimeout);
+            // The marker's prefab tints its sprite yellow; the icon carries its own color.
+            if (renderer.color != Color.white) throw h.Fail($"the radar marker's icon is tinted {renderer.color}");
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's icon on the radar marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+        }
+
+        // With RadarGameKinds on, a radar marker shows only the kind the game's marker shows: the shrine icon on a Shrine
+        // of Chance, the drone on a broken drone, the barrel on a barrel. Off, the shrine's own icon comes back; pings
+        // keep their own icons throughout. Also checks the DLL has every icon a game marker sprite maps to.
+        private static IEnumerator RadarGameKinds(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, true);
+            foreach (KeyValuePair<string, string> pair in ObjectIcons.GameKindIcons)
+            {
+                if (!ObjectIcons.Texture(pair.Value)) throw h.Fail($"the {pair.Value} icon for {pair.Key} is missing from the DLL");
+            }
+
+            var cases = new (string Card, string Kind, string Own)[]
+            {
+                (GameNames.ShrineOfChance, "shrine", "chance"),
+                (GameNames.BrokenDrone, "drone", "drone"),
+                (GameNames.Barrel, "barrel", "barrel"),
+            };
+            SpriteRenderer shrineRenderer = null;
+            foreach ((string card, string kind, string own) in cases)
+            {
+                SpecialObjectAttributes spawned = null;
+                yield return DrifterBag.Spawn(h, card, found => spawned = found);
+                if (!spawned) throw h.Fail($"{card} spawned nothing");
+                h.OnCleanup(() => DrifterBag.Discard(spawned));
+                GameObject target = spawned.transform.root.gameObject;
+                ChestRevealer.RevealedObject.RevealObject(target, RevealSeconds);
+                h.OnCleanup(() =>
+                {
+                    if (target && target.GetComponent<ChestRevealer.RevealedObject>())
+                    {
+                        Object.Destroy(target.GetComponent<ChestRevealer.RevealedObject>());
+                    }
+                });
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = MarkerRenderer(target)) && renderer.sprite &&
+                                           renderer.sprite.name == IconPrefix + kind,
+                    () => $"the {kind} icon on the radar marker of {target.name}, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                h.Log($"{target.name}: radar marker shows {renderer.sprite.name} (its own icon is {own})");
+                if (card == GameNames.ShrineOfChance) shrineRenderer = renderer;
+            }
+
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
+            yield return h.Until(() => shrineRenderer.sprite.name == IconPrefix + "chance",
+                () => $"the Shrine of Chance icon on its radar marker with RadarGameKinds off, not {shrineRenderer.sprite.name}",
+                IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, true);
+            yield return h.Until(() => shrineRenderer.sprite.name == IconPrefix + "shrine",
+                () => $"the shrine icon on the radar marker with RadarGameKinds back on, not {shrineRenderer.sprite.name}",
+                IconTimeout);
+        }
+
+        // The teleporter's marker, shown once the teleporter is found (made active here as discovery does), shows the
+        // teleporter all in white, still tinted by the game by its charge state; the game's icon with PingIcons off.
+        private static IEnumerator Teleporter(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            TeleporterInteraction teleporter = TeleporterInteraction.instance;
+            if (!teleporter || !teleporter.teleporterPositionIndicator) throw h.Fail("the stage has no teleporter marker");
+            GameObject marker = teleporter.teleporterPositionIndicator.gameObject;
+            bool wasActive = marker.activeSelf;
+            h.OnCleanup(() =>
+            {
+                if (marker) marker.SetActive(wasActive);
+            });
+            marker.SetActive(true);
+            SpriteRenderer renderer = null;
+            foreach (SpriteRenderer sprite in teleporter.teleporterChargeIndicatorController.iconSprites)
+            {
+                if (sprite && sprite.name == TeleporterSprite) renderer = sprite;
+            }
+            if (!renderer) throw h.Fail($"the teleporter marker has no {TeleporterSprite}");
+            yield return h.Until(() => renderer.sprite && renderer.sprite.name == IconPrefix + "teleporter_mono",
+                () => $"the white teleporter icon on its marker, not {(renderer.sprite ? renderer.sprite.name : "none")}", IconTimeout);
+            yield return h.Wait(TintSettleSeconds);
+            Color tint = teleporter.teleporterChargeIndicatorController.spriteBaseColor;
+            if (renderer.color != tint && !teleporter.teleporterChargeIndicatorController.isPinged)
+            {
+                h.Log($"the marker's tint is {renderer.color}, the game's base color {tint} (it flashes while not charging)");
+            }
+            if (renderer.color == Color.white) throw h.Fail("the teleporter marker lost the game's tint");
+            // Its red dot is a sprite of its own over the lines, which the game's tint doesn't reach.
+            SpriteRenderer dot = TeleporterDot(renderer);
+            if (!dot || !dot.sprite || dot.sprite.name != IconPrefix + "teleporter_dot")
+            {
+                throw h.Fail($"the red dot over the teleporter marker, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
+            }
+            if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot is tinted {dot.color}");
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+            yield return h.Until(() => !TeleporterDot(renderer),
+                () => "the teleporter marker's red dot gone with PingIcons off", IconTimeout);
+        }
+
+        // The marker through each look the game gives it (ChargeIndicatorController.Update): idle, pinged, charging and
+        // charged. Its lines keep the game's color for each, and the red dot stays red, over them and the same size. The
+        // states are set on the marker's controller, as the teleporter does when its own state changes, so the stage's
+        // teleporter isn't started; charging is read from the holdout zone every frame, so the zone is unhooked meanwhile.
+        private static IEnumerator TeleporterStates(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            TeleporterInteraction teleporter = TeleporterInteraction.instance;
+            if (!teleporter || !teleporter.teleporterPositionIndicator) throw h.Fail("the stage has no teleporter marker");
+            ChargeIndicatorController charge = teleporter.teleporterChargeIndicatorController;
+            GameObject marker = teleporter.teleporterPositionIndicator.gameObject;
+            bool wasActive = marker.activeSelf;
+            HoldoutZoneController zone = charge.holdoutZoneController;
+            bool activated = charge.isActivated, charged = charge.isCharged, discovered = charge.isDiscovered, pinged = charge.isPinged;
+            h.OnCleanup(() =>
+            {
+                if (!charge) return;
+                charge.holdoutZoneController = zone;
+                charge.isActivated = activated;
+                charge.isCharged = charged;
+                charge.isDiscovered = discovered;
+                charge.isPinged = pinged;
+                charge.isCharging = false;
+                if (marker) marker.SetActive(wasActive);
+            });
+            // Pinged, as the teleporter keeps its marker on only while it is active, discovered or pinged
+            // (TeleporterInteraction.FixedUpdate). The ping marks it discovered too, which is put back.
+            bool wasDiscovered = teleporter.isDiscovered;
+            NetworkIdentity identity = teleporter.GetComponent<NetworkIdentity>();
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                if (teleporter) teleporter.NetworkisDiscovered = wasDiscovered;
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = teleporter.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            yield return h.Until(() => marker.activeInHierarchy, "the teleporter's marker shown by the ping", IconTimeout);
+            charge.holdoutZoneController = null;
+            SpriteRenderer renderer = null;
+            foreach (SpriteRenderer sprite in charge.iconSprites)
+            {
+                if (sprite && sprite.name == TeleporterSprite) renderer = sprite;
+            }
+            if (!renderer) throw h.Fail($"the teleporter marker has no {TeleporterSprite}");
+            // Off screen the game shows an arrow in place of the in-view marker, so the teleporter is looked at.
+            yield return h.AimAt(teleporter.transform.position);
+            yield return h.Until(() => renderer.gameObject.activeInHierarchy, "the teleporter's marker in view", IconTimeout);
+
+            var states = new (string Name, bool Activated, bool Charging, bool Charged, bool Pinged, Color[] Tints)[]
+            {
+                ("idle", false, false, false, false, new[] { charge.spriteBaseColor, charge.spriteFlashColor }),
+                ("pinged", false, false, false, true, new[] { charge.playerPingColor }),
+                ("charging", true, true, false, false, new[] { charge.spriteChargingColor }),
+                ("charged", true, false, true, false, new[] { charge.spriteChargedColor }),
+            };
+            foreach (var state in states)
+            {
+                charge.isDiscovered = false;
+                charge.isActivated = state.Activated;
+                charge.isCharging = state.Charging;
+                charge.isCharged = state.Charged;
+                charge.isPinged = state.Pinged;
+                yield return h.Until(() => renderer.sprite && renderer.sprite.name == IconPrefix + "teleporter_mono",
+                    () => $"the teleporter's lines on its marker while {state.Name}, not " +
+                          $"{(renderer.sprite ? renderer.sprite.name : "none")}", IconTimeout);
+                yield return h.Wait(TintSettleSeconds);
+                if (!GameTint(renderer.color, state.Tints))
+                {
+                    throw h.Fail($"the marker's lines are {renderer.color} while {state.Name}, not the game's " +
+                                 string.Join(" or ", System.Array.ConvertAll(state.Tints, tint => tint.ToString())));
+                }
+                ExpectDot(h, renderer, state.Name);
+                h.Log($"teleporter marker {state.Name}: lines {renderer.color}, dot white over them");
+            }
+        }
+
+        // One of the game's colors for the state, or for idle a blend of its two: the marker fades between the base and
+        // the flash color rather than switching.
+        private static bool GameTint(Color color, Color[] tints)
+        {
+            if (tints.Length == 1) return Near(color, tints[0]);
+            Vector4 from = tints[0], to = tints[1], at = color;
+            Vector4 span = to - from;
+            float t = Mathf.Clamp01(Vector4.Dot(at - from, span) / span.sqrMagnitude);
+            return (from + span * t - at).magnitude < TintTolerance;
+        }
+
+        private static bool Near(Color a, Color b) => ((Vector4)a - (Vector4)b).magnitude < TintTolerance;
+
+        // The red dot: drawn, untinted, in front of the lines, and the same size and place as them so it sits in the icon.
+        private static void ExpectDot(Harness h, SpriteRenderer marker, string state)
+        {
+            SpriteRenderer dot = TeleporterDot(marker);
+            if (!dot || !dot.sprite || dot.sprite.name != IconPrefix + "teleporter_dot")
+            {
+                throw h.Fail($"the red dot over the teleporter marker while {state}, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
+            }
+            // The game hides the in-view marker, lines and all, while the teleporter is off screen: the dot shows with them.
+            if (!dot.enabled || dot.gameObject.activeInHierarchy != marker.gameObject.activeInHierarchy)
+            {
+                throw h.Fail($"the teleporter marker's dot {(dot.gameObject.activeInHierarchy ? "shown" : "hidden")} while its lines " +
+                             $"are {(marker.gameObject.activeInHierarchy ? "shown" : "hidden")}, {state}");
+            }
+            if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot tinted {dot.color} while {state}");
+            if (dot.sortingLayerID != marker.sortingLayerID || dot.sortingOrder <= marker.sortingOrder)
+            {
+                throw h.Fail($"the dot drawn at order {dot.sortingOrder}, not over the lines' {marker.sortingOrder}, while {state}");
+            }
+            // Sprite bounds trim to the drawn pixels, so the dot's would be smaller anyway: the sprites' rects, scale and
+            // pivot, and the dot's place on the lines, are what line them up.
+            Sprite lines = marker.sprite, spot = dot.sprite;
+            bool aligned = lines.rect == spot.rect && Mathf.Approximately(lines.pixelsPerUnit, spot.pixelsPerUnit) &&
+                           lines.pivot == spot.pivot && dot.transform.parent == marker.transform &&
+                           dot.transform.localPosition == Vector3.zero && dot.transform.localScale == Vector3.one;
+            if (!aligned)
+            {
+                throw h.Fail($"the dot's sprite ({spot.rect}, {spot.pixelsPerUnit} px per unit, at {dot.transform.localPosition}) " +
+                             $"doesn't line up with the lines' ({lines.rect}, {lines.pixelsPerUnit}) while {state}");
+            }
+        }
+
+        private static SpriteRenderer TeleporterDot(SpriteRenderer marker)
+        {
+            foreach (SpriteRenderer child in marker.GetComponentsInChildren<SpriteRenderer>(true))
+            {
+                if (child != marker) return child;
+            }
+            return null;
+        }
+
+        // A ping of the ground shows the pin at the game's marker's size and place, in the marker's own color. With
+        // GroundPingPin off, the game's running figure in its color.
+        private static IEnumerator GroundPing(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            Vector3 spot = Harness.LocalBody.footPosition + Harness.LocalBody.transform.forward * GroundPingDistance;
+            // As AttemptPing does on a hit with nothing to name: a ping of the ground.
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = true, origin = spot, normal = Vector3.up });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = GroundPingRenderer()) && renderer.sprite &&
+                                       renderer.sprite.name == IconPrefix + PinIcon,
+                () => $"the pin on the ground ping, not {(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} " +
+                      h.Diagnosis(), IconTimeout);
+            Sprite pin = renderer.sprite;
+            Color pinColor = renderer.color;
+
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's marker on the ground ping with GroundPingPin off, not {renderer.sprite.name}", IconTimeout);
+            if (pinColor != renderer.color) throw h.Fail($"the pin was {pinColor}, the game's marker {renderer.color}");
+            if (renderer.color == Color.white) throw h.Fail("the game's marker wasn't given back its color");
+            float sizeError = Mathf.Abs(renderer.sprite.bounds.size.x - pin.bounds.size.x);
+            if (sizeError > 0.001f * pin.bounds.size.x)
+            {
+                throw h.Fail($"the pin is {pin.bounds.size.x:0.###} wide in the world, the game's marker " +
+                             $"{renderer.sprite.bounds.size.x:0.###}");
+            }
+            h.Log($"ground ping: the game's {renderer.sprite.name}, pin {pin.bounds.size.x:0.###} wide, in {pinColor}");
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, true);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + PinIcon,
+                () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
+        }
+
+        // A Radar Scanner marker's edge arrow (PoiPositionIndicator's chevrons) shows SevenUI's arrow at the game's
+        // chevron's width, keeping the game's tint; with EdgeArrows off, the game's chevrons.
+        private static IEnumerator EdgeArrows(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, true);
+            SpecialObjectAttributes shrine = null;
+            yield return DrifterBag.Spawn(h, GameNames.ShrineOfChance, found => shrine = found);
+            if (!shrine) throw h.Fail($"{GameNames.ShrineOfChance} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(shrine));
+            GameObject target = shrine.transform.root.gameObject;
+            ChestRevealer.RevealedObject.RevealObject(target, RevealSeconds);
+            h.OnCleanup(() =>
+            {
+                if (target && target.GetComponent<ChestRevealer.RevealedObject>())
+                {
+                    Object.Destroy(target.GetComponent<ChestRevealer.RevealedObject>());
+                }
+            });
+            PositionIndicator indicator = null;
+            yield return h.Until(() => (indicator = MarkerIndicator(target)) && indicator.outsideViewObject,
+                () => $"a radar marker with an edge arrow on {target.name} {h.Diagnosis()}", IconTimeout);
+            List<SpriteRenderer> arrows = new List<SpriteRenderer>();
+            indicator.outsideViewObject.GetComponentsInChildren(true, arrows);
+            if (arrows.Count == 0) throw h.Fail("the radar marker's edge arrow has no sprites");
+            yield return h.Until(() => arrows.TrueForAll(arrow => arrow.sprite && arrow.sprite.name == IconPrefix + ArrowIcon),
+                () => $"SevenUI's arrow on every edge sprite, not {SpriteNames(arrows)}", IconTimeout);
+            var icons = new Dictionary<SpriteRenderer, Sprite>();
+            foreach (SpriteRenderer arrow in arrows)
+            {
+                icons[arrow] = arrow.sprite;
+                if (arrow.color == Color.white) throw h.Fail($"the edge arrow {arrow.name} lost the game's tint");
+            }
+
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, false);
+            yield return h.Until(() => arrows.TrueForAll(arrow => !arrow.sprite.name.StartsWith(IconPrefix)),
+                () => $"the game's chevrons with EdgeArrows off, not {SpriteNames(arrows)}", IconTimeout);
+            foreach (SpriteRenderer arrow in arrows)
+            {
+                float error = Mathf.Abs(arrow.sprite.bounds.size.x - icons[arrow].bounds.size.x);
+                if (error > 0.001f * arrow.sprite.bounds.size.x)
+                {
+                    throw h.Fail($"the edge arrow {arrow.name} is {icons[arrow].bounds.size.x:0.###} wide, the game's " +
+                                 $"{arrow.sprite.bounds.size.x:0.###}");
+                }
+            }
+            h.Log($"edge arrows: {arrows.Count} sprites, the game's {SpriteNames(arrows)}");
+            h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, true);
+            yield return h.Until(() => arrows.TrueForAll(arrow => arrow.sprite.name == IconPrefix + ArrowIcon),
+                () => $"SevenUI's arrow with EdgeArrows back on, not {SpriteNames(arrows)}", IconTimeout);
+        }
+
+        // A drone's card carries SevenUI's dead mark, untinted, and shows it once the drone dies; with DeadAllyMark off,
+        // the game's red X.
+        private static IEnumerator DeadMark(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, true);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterMaster drone = drones[0];
+            Image dead = null;
+            yield return h.Until(() => (dead = DeadImage(h, drone)) && dead.sprite && dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark on the drone's card, not {(dead && dead.sprite ? dead.sprite.name : "nothing")} " +
+                      h.Diagnosis(), IconTimeout);
+            if (dead.color != Color.white) throw h.Fail($"the dead mark is tinted {dead.color}");
+
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, false);
+            yield return h.Until(() => !dead.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's dead mark with DeadAllyMark off, not {dead.sprite.name}", IconTimeout);
+            if (dead.color == Color.white) throw h.Fail("the game's dead mark wasn't given back its color");
+            h.Log($"dead mark: the game's {dead.sprite.name} in {dead.color}");
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, true);
+            yield return h.Until(() => dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark with DeadAllyMark back on, not {dead.sprite.name}", IconTimeout);
+
+            drone.GetBody().healthComponent.Suicide();
+            yield return h.Until(() => dead && dead.enabled && dead.gameObject.activeInHierarchy &&
+                                       dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark shown on the dead drone's card {h.Diagnosis()}", DeathTimeout);
+            yield return h.Screenshot("dead_mark");
+        }
+
+        private static Image DeadImage(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in AllyCardChecks.Cards(h))
+            {
+                if (card && card.sourceMaster == master && card.healthBar) return card.healthBar.deadImage;
+            }
+            return null;
+        }
+
+        private static SpriteRenderer GroundPingRenderer()
+        {
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (!ping || ping.pingType != PingIndicator.PingType.Default || ping.defaultPingGameObjects == null) continue;
+                foreach (GameObject marker in ping.defaultPingGameObjects)
+                {
+                    SpriteRenderer renderer = marker ? marker.GetComponent<SpriteRenderer>() : null;
+                    if (renderer && renderer.gameObject.activeInHierarchy) return renderer;
+                }
+            }
+            return null;
+        }
+
+        private static PositionIndicator MarkerIndicator(GameObject target)
+        {
+            foreach (PositionIndicator indicator in PositionIndicator.instancesList)
+            {
+                if (indicator && indicator.targetTransform == target.transform) return indicator;
+            }
+            return null;
+        }
+
+        private static string SpriteNames(List<SpriteRenderer> renderers)
+        {
+            List<string> names = new List<string>();
+            foreach (SpriteRenderer renderer in renderers)
+            {
+                names.Add(renderer && renderer.sprite ? renderer.sprite.name : "none");
+            }
+            return string.Join(", ", names);
+        }
+
+        // Where the game would show its question mark, SevenUI's shows: on the ping of an object SevenUI has no icon for
+        // and the game marks with the question mark, and on an ally card whose body has no portrait. Every vanilla
+        // object the game marks so has an icon of SevenUI's, so a barrel is renamed and given the question mark as its
+        // own ping icon; a summoned drone is given it as its portrait, as BodyCatalog does for a body without one.
+        private static IEnumerator QuestionMark(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            Sprite gameSprite = Addressables.LoadAssetAsync<Sprite>(GameQuestionMarkKey).WaitForCompletion();
+            Texture2D gameTexture = Addressables.LoadAssetAsync<Texture2D>(GameQuestionMarkKey).WaitForCompletion();
+            if (!gameSprite || !gameTexture) throw h.Fail($"no {GameQuestionMarkKey} to load");
+            string expected = IconPrefix + "unknown";
+
+            // A barrel: renamed, nothing else about it leads to an icon of SevenUI's (a chest has a picker, the item's).
+            SpecialObjectAttributes barrel = null;
+            yield return DrifterBag.Spawn(h, GameNames.Barrel, found => barrel = found);
+            if (!barrel) throw h.Fail($"{GameNames.Barrel} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(barrel));
+            GameObject target = barrel.transform.root.gameObject;
+            target.name = UnlistedObjectName;
+            PingInfoProvider provider = target.GetComponent<PingInfoProvider>() ?? target.AddComponent<PingInfoProvider>();
+            provider.pingIconOverride = gameSprite;
+            NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite,
+                () => $"a ping of {target.name} {h.Diagnosis()}", IconTimeout);
+            yield return h.Until(() => renderer.sprite.name == expected,
+                () => $"SevenUI's question mark on the ping, not {renderer.sprite.name} {h.Diagnosis()}", IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            yield return h.Until(() => renderer.sprite.name == gameSprite.name,
+                () => $"the game's question mark on the ping with PingIcons off, not {renderer.sprite.name}", IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterBody body = null;
+            yield return h.Until(() => body = drones[0] ? drones[0].GetBody() : null, () => "the drone's body", IconTimeout);
+            Texture portrait = body.portraitIcon;
+            h.OnCleanup(() =>
+            {
+                if (body) body.portraitIcon = portrait;
+            });
+            body.portraitIcon = gameTexture;
+            RawImage image = null;
+            yield return h.Until(() => (image = AllyCardPortrait(h, drones[0])) && image.texture && image.texture.name == expected,
+                () => $"SevenUI's question mark on the drone's card, not {(image && image.texture ? image.texture.name : "none")} " +
+                      h.Diagnosis(), IconTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, false);
+            yield return h.Until(() => (image = AllyCardPortrait(h, drones[0])) && image.texture && image.texture.name == gameTexture.name,
+                () => $"the game's question mark on the drone's card with FlatPanels off, not " +
+                      $"{(image && image.texture ? image.texture.name : "none")}", IconTimeout);
+        }
+
+        private static RawImage AllyCardPortrait(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in SevenUIChecks.HudRoot(h).GetComponentsInChildren<AllyCardController>())
+            {
+                if (card.sourceMaster == master) return card.portraitIconImage;
+            }
+            return null;
+        }
+
+        private static string CardTexture(Harness h)
+        {
+            BaggedCardController card = DrifterBag.FindCard(h);
+            return card && card.portraitIconImage && card.portraitIconImage.texture ? card.portraitIconImage.texture.name : null;
+        }
+
+        private static SpriteRenderer PingRenderer(GameObject target)
+        {
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (ping && ping.pingTarget == target && ping.interactablePingGameObjects.Length > 0)
+                {
+                    return ping.interactablePingGameObjects[0].GetComponent<SpriteRenderer>();
+                }
+            }
+            return null;
+        }
+
+        private static SpriteRenderer MarkerRenderer(GameObject target)
+        {
+            foreach (PositionIndicator indicator in PositionIndicator.instancesList)
+            {
+                if (indicator && indicator.targetTransform == target.transform && indicator.insideViewObject)
+                {
+                    return indicator.insideViewObject.GetComponent<SpriteRenderer>();
+                }
+            }
+            return null;
+        }
+    }
+}

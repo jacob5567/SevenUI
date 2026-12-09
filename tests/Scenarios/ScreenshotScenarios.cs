@@ -21,6 +21,16 @@ namespace SevenUI.Tests
         private const float SettleSeconds = 0.5f;
         private const float AllyCardSeconds = 1.5f;
         private const int AllyCount = 2;
+        // The ally marker shots: two drones this far ahead of the player, this far up and apart, one at this share of its
+        // health (under the game's low-health line); then one killed this far up, shot at these waits as it falls.
+        private const float MarkerDroneDistance = 6f;
+        private const float MarkerDroneHeight = 2f;
+        private const float MarkerDroneSpread = 1.8f;
+        private const float MarkerAimDrop = 0.5f;
+        private const float MarkerHurtFraction = 0.15f;
+        private const float MarkerDeadHeight = 12f;
+        private const float MarkerDeadAimDrop = 3f;
+        private static readonly float[] MarkerDeadShots = { 0.1f, 0.25f };
         // With the strips' animations skipped, a moment for the panel to settle before the shot.
         private const float TrialObjectivesSeconds = 0.5f;
         private const string TrialTokenPrefix = "QUEST_TRIAL_";
@@ -109,6 +119,7 @@ namespace SevenUI.Tests
             // The same for Drifter's display of what it carries, which the game hangs from the same area.
             yield return Shot("drifter_bag_display_matches_game", DrifterBagDisplayMatchesGame);
             yield return Shot("drifter_bag_slams", DrifterBagSlams);
+            yield return Shot("ally_world_markers", AllyWorldMarkers);
             // Starts the teleporter, which changes the stage, so it goes last.
             yield return new Scenario(2, "boss_bar", Stages.TitanicPlains, BossBar);
         }
@@ -193,6 +204,8 @@ namespace SevenUI.Tests
         // spawned or grabbed are skipped, but at least one must be grabbed. Skipped without Drifter's expansion.
         private static IEnumerator DrifterBagDisplayMatchesGame(Harness h)
         {
+            // Checks the game's own display, which the bag panel hides.
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagPanel, false);
             yield return TurnInto(h, GameNames.Drifter);
             CharacterBody body = Harness.LocalBody;
             DrifterBagController bag = body.GetComponent<DrifterBagController>();
@@ -261,6 +274,8 @@ namespace SevenUI.Tests
         // once the bag is empty. Skipped without Drifter's expansion.
         private static IEnumerator DrifterBagSlams(Harness h)
         {
+            // The shots show the bag panel; the checks read the game's display under it, which keeps working.
+            h.SetConfig(SevenUIPlugin.Settings.DrifterBagPanel, true);
             yield return TurnInto(h, GameNames.Drifter);
             CharacterBody body = Harness.LocalBody;
             DrifterBagController bag = body.GetComponent<DrifterBagController>();
@@ -340,6 +355,76 @@ namespace SevenUI.Tests
             if (monster && monster.healthComponent.alive) throw h.Fail($"the Lemurian broke out of the bag alive {h.Diagnosis()}");
             yield return h.CaptureLooks("monster_killed");
             yield return DrifterBag.ExpectCardGone(h, "Lemurian killed");
+        }
+
+        // The game's markers over allies in the world (NPCPositionIndicator, which Nameplate drives): two drones ahead
+        // of the player as Commando, one badly hurt (the critically hurt icon), then off screen (the arrow at the
+        // screen's edge, in both looks), then one killed (the dead mark, shown while its body falls). Logs where each
+        // ally is on the screen, for cropping.
+        private static IEnumerator AllyWorldMarkers(Harness h)
+        {
+            yield return TurnInto(h, GameNames.Commando);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 2, drones);
+            CharacterBody player = Harness.LocalBody;
+            Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 ahead = player.footPosition + forward * MarkerDroneDistance + Vector3.up * MarkerDroneHeight;
+            CharacterBody healthy = drones[0].GetBody();
+            CharacterBody hurt = drones[1].GetBody();
+#pragma warning disable CS0618
+            TeleportHelper.TeleportBody(healthy, ahead - right * MarkerDroneSpread);
+            TeleportHelper.TeleportBody(hurt, ahead + right * MarkerDroneSpread);
+#pragma warning restore CS0618
+            yield return h.AimAt(ahead + Vector3.down * MarkerAimDrop);
+            // Something puts a summoned drone's health back to full (a health set once was gone by the shot), so it is
+            // held low each frame up to the shot. Server state; the runner is the host.
+            for (float held = 0f; held < SettleSeconds; held += Time.deltaTime)
+            {
+                h.SetHealthFraction(hurt, MarkerHurtFraction);
+                yield return null;
+            }
+            h.SetHealthFraction(hurt, MarkerHurtFraction);
+            LogScreenPositions(h, healthy, hurt);
+            yield return h.Screenshot("alive_and_hurt");
+
+            yield return h.AimAway();
+            yield return h.Wait(SettleSeconds);
+            yield return h.CaptureLooks("off_screen");
+            Allies.Remove(drones);
+
+            // A drone falls when killed and is destroyed when it lands, so this one dies high up, shot as it falls.
+            List<CharacterMaster> falling = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, falling);
+            CharacterBody doomed = falling[0].GetBody();
+            Vector3 high = player.footPosition + forward * MarkerDroneDistance + Vector3.up * MarkerDeadHeight;
+#pragma warning disable CS0618
+            TeleportHelper.TeleportBody(doomed, high);
+#pragma warning restore CS0618
+            yield return h.AimAt(high + Vector3.down * MarkerDeadAimDrop);
+            yield return h.Wait(SettleSeconds);
+            doomed.healthComponent.Suicide();
+            foreach (float seconds in MarkerDeadShots)
+            {
+                yield return h.Wait(seconds);
+                LogScreenPositions(h, doomed);
+                yield return h.Screenshot($"dead_{seconds:0.00}");
+            }
+        }
+
+        private static void LogScreenPositions(Harness h, params CharacterBody[] bodies)
+        {
+            CameraRigController rig = CameraRigController.readOnlyInstancesList.FirstOrDefault(r => r && r.localUserViewer != null);
+            Camera camera = rig ? rig.sceneCam : null;
+            if (!camera) return;
+            foreach (CharacterBody body in bodies)
+            {
+                if (!body) continue;
+                Vector3 point = camera.WorldToScreenPoint(body.corePosition);
+                h.Log($"marker drone {body.name} at screen ({point.x:0}, {Screen.height - point.y:0}) from the top left, " +
+                      $"{point.z:0.0} m away, health {body.healthComponent.combinedHealthFraction:0.00}");
+            }
         }
 
         // A server method; the runner is the host.

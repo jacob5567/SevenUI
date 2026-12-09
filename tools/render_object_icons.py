@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Renders the object icons (art/objecticons/*.svg) to the PNGs the mod embeds (textures/objecticons/*.png).
+
+The SVGs are the source: Round/Accent line drawings on a 30x30 grid, white lines with one colored detail, designed
+on the G1 review pages. ObjectIcons loads the PNGs and shows them on Drifter's bag card and on pings and the Radar
+Scanner's markers. multishop.svg is the whole three-terminal shop (what Drifter bags); terminal.svg is one of its
+terminals. teleporter_mono.svg is the teleporter's lines in white, for the teleporter's own marker, which the game
+tints by its charge state; teleporter_dot.svg is its red dot, drawn over the marker untinted. bag_weight.svg is the
+weight sign on the bag panel, white so the panel tints it by weight. The ground ping's pin, the screen-edge arrow and
+the dead ally mark are described at UNSCALED. Each PNG is SIZE pixels wide on a transparent background, square unless
+its viewBox isn't.
+
+Sizes are evened out here, not in the drawings: a tall, narrow icon (the barrel) filling the same height as a square
+one (the printer) looks far smaller. Each icon is scaled about its drawn box's middle so the box's area matches
+TARGET_AREA_SIDE squared, but no side longer than MAX_SIDE, with its strokes kept at their drawn width. The
+teleporter is drawn larger (TELEPORTER_*), and its marker's lines and dot take exactly its transform so they stay
+lined up. bag_weight is a glyph, not an object icon, and is left as drawn.
+
+Needs cairosvg and Pillow (pip install cairosvg Pillow).
+Usage: render_object_icons.py
+"""
+import glob
+import io
+import math
+import os
+import re
+
+import cairosvg
+from PIL import Image
+
+SIZE = 128
+# The drawing grid.
+GRID = 30.0
+# In grid units: the side of the square whose area each icon's drawn box is scaled to, and the longest side allowed.
+TARGET_AREA_SIDE = 19.5
+MAX_SIDE = 26.0
+TELEPORTER_AREA_SIDE = 22.5
+TELEPORTER_MAX_SIDE = 27.5
+# The teleporter's marker parts, which share the teleporter's transform.
+TELEPORTER = "teleporter"
+TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
+# Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its head filled around a hole), the
+# arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68 canvas, pointing down as the game's does) and
+# the dead ally mark (dead_mark).
+UNSCALED = ("bag_weight", "ping_pin", "edge_arrow", "dead_mark")
+VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
+# A pixel counts as drawn above this alpha.
+ALPHA_THRESHOLD = 40
+STROKE = re.compile(r'stroke-width="([0-9.]+)"')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SOURCE = os.path.join(ROOT, "art", "objecticons")
+OUT = os.path.join(ROOT, "textures", "objecticons")
+
+
+# SIZE pixels wide; as tall as the drawing's viewBox is for its width (SIZE for the square grid).
+def render(svg):
+    match = VIEWBOX.search(svg)
+    height = round(SIZE * float(match.group(2)) / float(match.group(1))) if match else SIZE
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=SIZE, output_height=height)))
+
+
+# The drawn box in grid units: (left, top, right, bottom).
+def drawn_box(svg):
+    alpha = render(svg).convert("RGBA").split()[3].point(lambda value: 255 if value > ALPHA_THRESHOLD else 0)
+    left, top, right, bottom = alpha.getbbox()
+    unit = SIZE / GRID
+    return left / unit, top / unit, right / unit, bottom / unit
+
+
+def fit(box, area_side, max_side):
+    width, height = box[2] - box[0], box[3] - box[1]
+    return min(area_side / math.sqrt(width * height), max_side / max(width, height))
+
+
+# The drawing scaled by scale about the box's middle, moved to the grid's middle, its strokes kept at their width.
+def scaled(svg, box, scale):
+    center_x, center_y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    body = svg[svg.index(">") + 1:svg.rindex("</svg>")]
+    body = STROKE.sub(lambda match: f'stroke-width="{float(match.group(1)) / scale:.4f}"', body)
+    head = svg[:svg.index(">") + 1]
+    return (f'{head}<g transform="translate({GRID / 2:g} {GRID / 2:g}) scale({scale:.4f}) '
+            f'translate({-center_x:.3f} {-center_y:.3f})">{body}</g></svg>')
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    sources = {os.path.splitext(os.path.basename(path))[0]: open(path).read()
+               for path in sorted(glob.glob(os.path.join(SOURCE, "*.svg")))}
+    teleporter_box = drawn_box(sources[TELEPORTER])
+    teleporter_scale = fit(teleporter_box, TELEPORTER_AREA_SIDE, TELEPORTER_MAX_SIDE)
+    for name, svg in sources.items():
+        if name in UNSCALED:
+            final = svg
+        elif name in TELEPORTER_PARTS:
+            final = scaled(svg, teleporter_box, teleporter_scale)
+        else:
+            box = drawn_box(svg)
+            final = scaled(svg, box, fit(box, TARGET_AREA_SIDE, MAX_SIDE))
+        render(final).save(os.path.join(OUT, name + ".png"))
+    print(f"{len(sources)} icons written to {OUT}")
+
+
+if __name__ == "__main__":
+    main()

@@ -12,7 +12,7 @@ namespace SevenUI
     {
         // The Bombardier font assets (tmpBombDropShadow and its variants). Languages the game draws in Noto Sans
         // (Russian, Chinese, Japanese, Korean, ...) don't use them, so their text stays as it is.
-        private const string GameFontPrefix = "tmpBomb";
+        public const string GameFontPrefix = "tmpBomb";
         // Void Fiend's corruption meter beside the crosshair (VoidSurvivorCorruptionUISimplified, made for the survivor's
         // body) keeps the game's font: Jacob's call, 2026-11-22.
         private const string KeptGameFontPrefix = "VoidSurvivorCorruptionUI";

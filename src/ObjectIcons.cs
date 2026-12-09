@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using RoR2;
+using UnityEngine;
+
+namespace SevenUI
+{
+    // SevenUI's icons for world objects (chests, shrines, drones, pickers...), shown on Drifter's bag card and on pings
+    // and the Radar Scanner's markers in place of the game's few shared icons. Maps an object to its icon by its
+    // prefab's name, then by the components the game itself sorts pings by (PingIndicator.GetInteractableIcon), and
+    // loads the icons embedded in the DLL (drawn by tools/render_object_icons.py) once, when first needed.
+    internal static class ObjectIcons
+    {
+        private const string ResourcePrefix = "SevenUI.objecticons.";
+        // The game's question mark: the ping icon of objects it doesn't sort (PingIndicator.GetInteractableIcon) and the
+        // portrait of bodies without one (BodyCatalog gives them its default). SevenUI shows its own in its place.
+        private const string GameQuestionMark = "texMysteryIcon";
+        public const string QuestionMarkIcon = "unknown";
+        private const string CloneSuffix = "(Clone)";
+        // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
+        // Every object icon is shown this size, whatever the game's own sprite was: its barrel icon is a third of it
+        // (128 px at 150) and its question mark half (64 px at 50), which drew those objects' icons, lines included,
+        // that much smaller.
+        public const float IconWorldWidth = 2.56f;
+
+        // Exact prefab names (without "(Clone)"), checked first.
+        private static readonly Dictionary<string, string> ByName = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Barrel1", "barrel" },
+            { "EquipmentBarrel", "eqbarrel" },
+            { "CasinoChest", "chest" },
+            { "MimicBody", "chest" },
+            { "MimicLogbookBody", "chest" },
+            { "HollowChestFree", "reliquary" },
+            { "FreeChestMultiShop", "multishop" },
+            { "ScavBackpack", "sack" },
+            { "ScavLunarBackpack", "sack" },
+            { "Turret1Broken", "turret" },
+            { "Scrapper", "scrapper" },
+            { "DroneScrapper", "scrapper" },
+            { "DrifterHoard", "scrapper" },
+            { "DroneAssemblyStation", "printer" },
+            { "DroneCombinerStation", "printer" },
+            { "LunarChest", "lunar" },
+            { "HallowingShrineBase", "lunar" },
+            { "BetterHallowingShrineBase", "lunar" },
+            { "VoidChest", "void" },
+            { "VoidTriple", "void" },
+            { "Geode", "geode" },
+            { "ShrineColossusAccess", "shaping" },
+            { "RadarTower", "radio" },
+            { "LemurianEgg", "egg" },
+            { "TemporaryItemsShopTerminal", "temp" },
+            { "WakeAltar", "sepulcher" },
+            { "WakeAltarPage", "sepulcher" },
+            { "JunkCubePrefab", "junk" },
+            { "PeaceFlower", "peace" },
+            { "ShrineCompulsion", "compulsion" },
+            { "ShrineCombatCollective", "collective" },
+            { "ShrineCatastrophe", "descent" },
+            { "ShrineHealing", "woods" },
+            { "ShrineGoldshoresAccess", "goldaltar" },
+            { "GoldshoresBeacon", "geode" },
+            { "TripleDroneShop", "droneshop" },
+            { "GLPressurePlate", "plate" },
+            { "Sconce", "sconce" },
+            { "HallowedCauldron", "hallowcauldron" },
+            { "HallowedCauldron2", "hallowcauldron" },
+            { "BetterCauldron", "hallowcauldron" },
+            { "PageDieCauldron", "hallowcauldron" },
+            { "MoonBatteryBlood", "pillar" },
+            { "MoonBatteryDesign", "pillar" },
+            { "MoonBatteryMass", "pillar" },
+            { "MoonBatterySoul", "pillar" },
+            { "SurvivorPod", "pod" },
+            { "SurvivorPodBatteryPanel", "pod" },
+            { "FrogInteractable", "frog" },
+            { "NewtStatue", "newt" },
+            { "TrialGong", "gong" },
+            // The Eclipse Zero Vending Machine lands as its projectile.
+            { "VendingMachine", "vending" },
+            { "VendingMachineProjectile", "vending" },
+            { "ChefWok", "wok" },
+            { "ChefWok, WhitesAndGreens", "wok" },
+            { "InfiniteTowerSafeWard", "focus" },
+            { "InfiniteTowerSafeWardAwaitingInteraction", "focus" },
+            { "NullSafeWard", "cellvent" },
+            { "ChampRushAltar", "altar" },
+            { "DeepVoidPortalBattery", "voidsignal" },
+            { "Access Codes Node", "node" },
+            // Portals: one shared icon. Not DDOS_Portal, an attack.
+            { "DeepVoidPortal", "portal" },
+            { "CompExchangePortal", "portal" },
+            { "SolutionalHauntPortal", "portal" },
+            { "SolusWebPortal", "portal" },
+            { "HardwareProgPortal", "portal" },
+            { "ChampRushPortal", "portal" },
+            { "ChampRushExitPortal", "portal" },
+            { "Champrush_DoorPortal", "portal" },
+            { "EyePortal", "portal" },
+            { "VoidOutroPortal", "portal" },
+            { "PM DestinationPortal", "portal" },
+            // Objects with no drawing of their own show the question mark (Jacob, 2026-12-07): the Defunct Unit, the
+            // Lost Backpack, the Ritual Dagger, the locked survivors and the broken robots.
+            { "FriendUnitUnlockInteractable", "unknown" },
+            { "DrifterBagChest", "unknown" },
+            { "ChaosModeActivator", "unknown" },
+            { "LockedMage", "unknown" },
+            { "LockedDrifter", "unknown" },
+            { "LockedNullifier", "unknown" },
+            { "BrokenHAND", "unknown" },
+            { "TreebotUnlockInteractable", "unknown" },
+            // The pickers' prefabs (GenericPickupController.CreatePickupInfo.prefabOverride).
+            { "OptionPickup", "voidpot" },
+            { "FragmentPotentialPickup", "fragment" },
+            { "CursedPotentialPickup", "cursedpot" },
+            { "HallowedGroupPotentialPickup", "hallowpot" },
+            { "WakePotentialPickup", "hallowpot" },
+            { "TrialPotentialBlessingPickup", "hallowpot" },
+            { "TrialPotentialInitialPickup", "hallowpot" },
+            { "UltimaPotentialPickup", "hallowpot" },
+            { "CommandCube", "command" },
+        };
+
+        // Name prefixes, in order: a longer prefix that shares a start with a shorter one comes first
+        // (LockboxVoid before Lockbox, ShrineCombatCollective is exact above). Variants such as "ShrineBloodSnowy Variant"
+        // and "Chest1StealthedVariant" share their base's prefix.
+        private static readonly (string Prefix, string Key)[] ByPrefix =
+        {
+            ("LockboxVoid", "encrusted"),
+            ("Lockbox", "lockbox"),
+            ("Chest", "chest"),
+            ("CategoryChest", "chest"),
+            ("TrialCategoryChest", "chest"),
+            ("GoldChest", "chest"),
+            ("TripleShop", "multishop"),
+            ("TrialTripleShop", "multishop"),
+            // One terminal of a multishop (pinged or marked on its own; Drifter can only bag the whole shop).
+            ("MultiShop", "terminal"),
+            ("TrialMultiShop", "terminal"),
+            ("Duplicator", "printer"),
+            ("SolusVendorShrine", "scrapper"),
+            ("ShrineChance", "chance"),
+            ("ShrineBlood", "blood"),
+            ("ShrineCombat", "combat"),
+            ("ShrineBoss", "mountain"),
+            ("ShrineRestack", "order"),
+            ("ShrineCleanse", "cleanse"),
+            ("ShrineHalcyonite", "halcyon"),
+            ("WakeGrave", "grave"),
+            ("Teleporter", "teleporter"),
+            ("LunarCauldron", "lunarcauldron"),
+            // The Solus objects (Alloy Collective) share a drum base.
+            ("CoinSlotStatue", "coffer"),
+            ("PowerPedestal_Cube", "matrix"),
+            ("PowerCubeVault", "matrix"),
+            ("PowerPedestal_Orb", "ocular"),
+            ("PowerOrbVault", "ocular"),
+            ("PowerPedestal_Pyramid", "sentry"),
+            ("PowerPyramidVault", "sentry"),
+            ("AccessCodesNode", "node"),
+            ("PortalDialer", "dialer"),
+            ("Portal", "portal"),
+            ("LunarTeleporter", "teleporter"),
+        };
+
+        // Objects that keep the game's icon: the Sacrificial Dagger (the Wake's, not the Ritual Dagger) and the Solus Distributor (Jacob, 2026-12-05).
+        private static readonly HashSet<string> KeepGameIcon = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "WakeStop", "MinePodBody", "MinePodLogbookBody",
+        };
+
+        // The game's own marker sprites, by name, as PingIndicator.GetInteractableIcon picks them from Textures/MiscIcons,
+        // and the icon shown for each when the Radar Scanner's markers may show only what the game's do (RadarGameKinds):
+        // every shrine one icon, drones and turrets one, every purchase (chests, the equipment barrel...) the chest, and
+        // the question mark for the rest.
+        public static readonly Dictionary<string, string> GameKindIcons = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { GameQuestionMark, QuestionMarkIcon },
+            { "texBarrelIcon", "barrel" },
+            { "texShrineIconOutlined", "shrine" },
+            { "texInventoryIconOutlined", "chest" },
+            { "texLootIconOutlined", "item" },
+            { "texDroneIconOutlined", "drone" },
+            { "texTeleporterIconOutlined", "teleporter" },
+        };
+
+        private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+        private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+
+        // The icon's key for an object, or null to keep the game's icon (creatures, and anything not listed).
+        public static string KeyFor(GameObject target)
+        {
+            if (!target) return null;
+            string name = PrefabName(target.name);
+            if (KeepGameIcon.Contains(name)) return null;
+            if (ByName.TryGetValue(name, out string key)) return key;
+            foreach ((string prefix, string prefixKey) in ByPrefix)
+            {
+                if (name.StartsWith(prefix, StringComparison.Ordinal)) return prefixKey;
+            }
+            if (name.EndsWith("DroneBroken", StringComparison.Ordinal) || name.EndsWith("DroneBrokenBody", StringComparison.Ordinal))
+            {
+                return "drone";
+            }
+            // The game's own sorting, for anything else (modded objects, objects added in an update).
+            if (name.Contains("Shrine")) return "shrine";
+            if (target.GetComponent<GenericPickupController>() || target.GetComponent<PickupPickerController>()) return "item";
+            if (target.GetComponent<SummonMasterBehavior>()) return "drone";
+            if (target.GetComponent<TeleporterInteraction>()) return "teleporter";
+            return null;
+        }
+
+        // The icon for the kind the game's marker sprite shows, or null to keep the game's sprite: an object's own ping
+        // icon (PingInfoProvider.pingIconOverride) is already the game's choice.
+        public static string KindKeyFor(Sprite gameSprite)
+        {
+            if (!gameSprite) return null;
+            return GameKindIcons.TryGetValue(gameSprite.name, out string kind) ? kind : null;
+        }
+
+        // Whether a game sprite or texture is the game's question mark.
+        public static bool IsGameQuestionMark(UnityEngine.Object asset) => asset && asset.name == GameQuestionMark;
+
+        // The portrait to show for a body's: SevenUI's question mark in place of the game's, otherwise the body's own.
+        public static Texture Portrait(Texture gamePortrait)
+        {
+            if (!IsGameQuestionMark(gamePortrait)) return gamePortrait;
+            Texture2D own = Texture(QuestionMarkIcon);
+            return own ? own : gamePortrait;
+        }
+
+        // The prefab's name: Unity names a spawned copy "<prefab>(Clone)", and a stage's own copies placed in the
+        // editor are often "<prefab> (1)", "<prefab> (2)"... (e.g. "ShrineCombatCollective (1)", which would otherwise
+        // miss its exact name and fall to the ShrineCombat prefix).
+        public static string PrefabName(string name)
+        {
+            if (name.EndsWith(CloneSuffix, StringComparison.Ordinal)) name = name.Substring(0, name.Length - CloneSuffix.Length);
+            return StripCopyNumber(name);
+        }
+
+        private static string StripCopyNumber(string name)
+        {
+            if (name.Length < 4 || name[name.Length - 1] != ')') return name;
+            int open = name.LastIndexOf(" (", StringComparison.Ordinal);
+            if (open <= 0 || open + 2 >= name.Length - 1) return name;
+            for (int i = open + 2; i < name.Length - 1; i++)
+            {
+                if (!char.IsDigit(name[i])) return name;
+            }
+            return name.Substring(0, open);
+        }
+
+        // A game sprite's pivot, 0 to 1 across it; the middle for none.
+        public static Vector2 PivotOf(Sprite sprite)
+        {
+            if (!sprite || sprite.rect.width <= 0f || sprite.rect.height <= 0f) return new Vector2(0.5f, 0.5f);
+            return new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height);
+        }
+
+        // The icon's texture, loaded from the DLL the first time; null if it is missing.
+        public static Texture2D Texture(string key)
+        {
+            if (key == null) return null;
+            if (textures.TryGetValue(key, out Texture2D texture)) return texture;
+            texture = Load(key);
+            textures[key] = texture;
+            return texture;
+        }
+
+        // The icon as a sprite worldWidth units wide, for a world-space ping or radar marker. Cached by key and size.
+        public static Sprite IconSprite(string key, float worldWidth) => IconSprite(key, worldWidth, new Vector2(0.5f, 0.5f));
+
+        // The same, with its pivot (0 to 1 across the sprite) where a game sprite it replaces had its own, so it sits
+        // where that one did.
+        public static Sprite IconSprite(string key, float worldWidth, Vector2 pivot)
+        {
+            Texture2D texture = Texture(key);
+            if (!texture) return null;
+            float width = worldWidth > 0f ? worldWidth : 1f;
+            string cacheKey = key + "@" + width.ToString("R") + "@" + pivot.x.ToString("R") + "," + pivot.y.ToString("R");
+            if (sprites.TryGetValue(cacheKey, out Sprite sprite) && sprite) return sprite;
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), pivot, texture.width / width);
+            sprite.name = "SevenUI_" + key;
+            sprites[cacheKey] = sprite;
+            return sprite;
+        }
+
+        // Mipmapped and trilinear, as the icons are drawn small and far below their 128 px.
+        private static Texture2D Load(string key)
+        {
+            byte[] bytes = UiFactory.ReadResource(ResourcePrefix + key + ".png");
+            if (bytes == null)
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {key} is missing from the DLL");
+                return null;
+            }
+            Texture2D texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!texture.LoadImage(bytes, true))
+            {
+                SevenUIPlugin.Log.LogError($"The object icon {key} couldn't be loaded");
+                return null;
+            }
+            texture.name = "SevenUI_" + key;
+            texture.filterMode = FilterMode.Trilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            return texture;
+        }
+    }
+}

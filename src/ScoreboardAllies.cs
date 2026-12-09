@@ -346,7 +346,7 @@ namespace SevenUI
                 found.Tier = tier;
                 found.Leader = leader;
                 CharacterBody body = master.GetBody();
-                found.Portrait = body ? body.portraitIcon : null;
+                found.Portrait = body ? ObjectIcons.Portrait(body.portraitIcon) : null;
                 found.BaseNameToken = body ? body.baseNameToken : null;
                 allies.Kinds.Add(found);
             }

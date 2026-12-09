@@ -111,6 +111,8 @@ namespace SevenUI
         public bool Compact { get; private set; }
         public int HiddenCount { get; private set; }
 
+        private readonly AllyDeadMarks deadMarks = new AllyDeadMarks();
+
         public bool Enabled => SevenUIPlugin.Settings.FlatPanels.Value;
 
         public void Apply()
@@ -190,6 +192,11 @@ namespace SevenUI
                 hider.alpha = 1f;
                 hider.blocksRaycasts = true;
             }
+            deadMarks.Restore();
+            foreach (AllyCardController card in cards)
+            {
+                PutBackPortrait(card);
+            }
             cards.Clear();
             names.Clear();
             Compact = false;
@@ -211,6 +218,7 @@ namespace SevenUI
             }
             cards.RemoveAll(card => !card);
             ForgetGoneCards();
+            deadMarks.Update(cards, SevenUIPlugin.Settings.DeadAllyMark.Value);
             if (!container || cards.Count == 0)
             {
                 foreach (Section section in pool)
@@ -223,6 +231,7 @@ namespace SevenUI
             foreach (AllyCardController card in cards)
             {
                 ShowTier(card);
+                ShowPortrait(card);
             }
             float room = Room();
             float fullHeight = 0f;
@@ -754,6 +763,23 @@ namespace SevenUI
             goneCards.Clear();
         }
 
+        // An ally without a portrait shows SevenUI's question mark in place of the game's. The game writes the card's
+        // portrait only when its body or the body's portrait changes (AllyCardController.UpdateInfo), so it stays.
+        private static void ShowPortrait(AllyCardController card)
+        {
+            RawImage portrait = card ? card.portraitIconImage : null;
+            if (!portrait || !ObjectIcons.IsGameQuestionMark(portrait.texture)) return;
+            portrait.texture = ObjectIcons.Portrait(portrait.texture);
+        }
+
+        private static void PutBackPortrait(AllyCardController card)
+        {
+            RawImage portrait = card ? card.portraitIconImage : null;
+            CharacterBody body = card && card.sourceMaster ? card.sourceMaster.GetBody() : null;
+            if (!portrait || !body || !ObjectIcons.IsGameQuestionMark(body.portraitIcon)) return;
+            portrait.texture = body.portraitIcon;
+        }
+
         private void StyleCard(AllyCardController card)
         {
             Image panel = card.GetComponent<Image>();
@@ -791,7 +817,7 @@ namespace SevenUI
             }
             output.AppendLine($"  ally cards: {cards.Count} in {kinds.Count} kinds, {shared.Count} shared, " +
                               $"{(Compact ? "single allies compact" : "full size")}, allies under the more row: {HiddenCount}, " +
-                              $"room above the chat: {(container ? Room().ToString("0.#") : "none")}, container stretched {stretch:0.#}");
+                              $"dead marks swapped: {deadMarks.Count}, room above the chat: {(container ? Room().ToString("0.#") : "none")}, container stretched {stretch:0.#}");
             output.AppendLine($"  ally sections: {active.Count} (players, then the viewer's own allies), folded:{(folded.Length > 0 ? folded.ToString() : " none")}");
         }
     }

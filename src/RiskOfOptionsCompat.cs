@@ -27,6 +27,7 @@ namespace SevenUI
 
             ModSettingsManager.AddOption(new CheckBoxOption(settings.BarlowFont));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.MonospaceDamageNumbers));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.BarlowPingNames));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.FlatPanels));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.TightMargins));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.ScoreboardBesideRunInfo));
@@ -42,6 +43,14 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RestyleTooltips));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.TimerHundredths));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.ShowHealthRegen));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagPanel));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DrifterBagIcons));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.PingIcons));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.RadarGameKinds));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.InspectIcons));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.GroundPingPin));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.EdgeArrows));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.DeadAllyMark));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));

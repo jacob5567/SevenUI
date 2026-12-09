@@ -51,6 +51,8 @@
     <EmbeddedResource Include="fonts/BarlowCondensed-Bold.ttf" LogicalName="SevenUI.fonts.BarlowCondensed-Bold.ttf" />
     <!-- Drawn in JetBrains Mono (fonts/OFL-JetBrainsMono.txt) by tools/make_damage_numbers.py. -->
     <EmbeddedResource Include="textures/DamageNumbers.png" LogicalName="SevenUI.textures.DamageNumbers.png" />
+    <!-- Drawn from art/objecticons/*.svg by tools/render_object_icons.py; loaded by ObjectIcons by key. -->
+    <EmbeddedResource Include="textures/objecticons/*.png" LogicalName="SevenUI.objecticons.%(Filename).png" />
   </ItemGroup>
 
   <!-- Exposes the version to code as PluginVersionInfo.Version, for the BepInPlugin attribute. -->

@@ -8,6 +8,7 @@ namespace SevenUI
     {
         public readonly ConfigEntry<bool> BarlowFont;
         public readonly ConfigEntry<bool> MonospaceDamageNumbers;
+        public readonly ConfigEntry<bool> BarlowPingNames;
         public readonly ConfigEntry<bool> FlatPanels;
         public readonly ConfigEntry<bool> TightMargins;
         public readonly ConfigEntry<bool> ScoreboardBesideRunInfo;
@@ -23,6 +24,14 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RestyleTooltips;
         public readonly ConfigEntry<bool> TimerHundredths;
         public readonly ConfigEntry<bool> ShowHealthRegen;
+        public readonly ConfigEntry<bool> DrifterBagPanel;
+        public readonly ConfigEntry<bool> DrifterBagIcons;
+        public readonly ConfigEntry<bool> PingIcons;
+        public readonly ConfigEntry<bool> RadarGameKinds;
+        public readonly ConfigEntry<bool> InspectIcons;
+        public readonly ConfigEntry<bool> GroundPingPin;
+        public readonly ConfigEntry<bool> EdgeArrows;
+        public readonly ConfigEntry<bool> DeadAllyMark;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -33,6 +42,9 @@ namespace SevenUI
                 "Draw HUD text in Barlow instead of the game's font. Languages the game draws in Noto Sans keep it.");
             MonospaceDamageNumbers = config.Bind("Text", "MonospaceDamageNumbers", true,
                 "Draw the floating damage numbers in JetBrains Mono, a monospace font, instead of the game's pixel digits.");
+            BarlowPingNames = config.Bind("Text", "BarlowPingNames", true,
+                "Draw the player's name and the distance over each ping in Barlow with a drop shadow, as in the chat, instead of the " +
+                "game's outlined font. Languages the game draws in Noto Sans keep it.");
             FlatPanels = config.Bind("Panels", "FlatPanels", true,
                 "Draw the HUD flat: facing the screen squarely instead of leaning in, with flat translucent panels, flat " +
                 "bars and slots, and the health numbers as text. Off brings back the game's look.");
@@ -78,6 +90,33 @@ namespace SevenUI
             ShowHealthRegen = config.Bind("Panels", "ShowHealthRegen", true,
                 "Off hides the health regeneration text, such as +12.4/s, beside the health numbers. " +
                 "The game's HUD has no such text. Only with FlatPanels on.");
+
+            DrifterBagPanel = config.Bind("Panels", "DrifterBagPanel", true,
+                "Show what Drifter carries as a panel above the skills: its icon, name and weight, and how many smacks it " +
+                "can still take (its health for a creature). Off keeps the game's display. Only with FlatPanels on.");
+            DrifterBagIcons = config.Bind("Icons", "DrifterBagIcons", true,
+                "Show SevenUI's icon for what Drifter carries (a chest, a shrine, a drone...) on the bag display, one per " +
+                "kind of object. Off shows the game's shared icons. Creatures keep their portraits. Only with FlatPanels on.");
+            PingIcons = config.Bind("Icons", "PingIcons", true,
+                "Show SevenUI's icon for an object on its ping and on the Radar Scanner's markers, one per kind of object, and on the " +
+                "teleporter's marker. " +
+                "Off shows the game's shared icons. Only with FlatPanels on.");
+            RadarGameKinds = config.Bind("Icons", "RadarGameKinds", false,
+                "On, the Radar Scanner's markers show no more than the game's own: one icon for every shrine, one for drones " +
+                "and turrets, the chest for every purchase, and the question mark for the rest (such as the newt altar). " +
+                "Off shows each object's own icon. Pings keep their own icons. Only with PingIcons on.");
+            InspectIcons = config.Bind("Icons", "InspectIcons", true,
+                "Show SevenUI's icon for an object (a chest, a shrine...) on the inspect panel under the scoreboard when Tab is " +
+                "pressed beside it. Off shows the game's picture. Items, equipment and drones keep theirs. Only with FlatPanels on.");
+            GroundPingPin = config.Bind("Icons", "GroundPingPin", true,
+                "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
+                "Off shows the game's. Only with PingIcons on.");
+            EdgeArrows = config.Bind("Icons", "EdgeArrows", true,
+                "Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, " +
+                "the teleporter and others, in each one's own color. Off shows the game's chevrons. Only with FlatPanels on.");
+            DeadAllyMark = config.Bind("Icons", "DeadAllyMark", true,
+                "Show SevenUI's red X over a dead ally's portrait on the ally cards. Off shows the game's. " +
+                "Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,

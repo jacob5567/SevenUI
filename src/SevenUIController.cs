@@ -20,6 +20,8 @@ namespace SevenUI
         // they are drawn. The margins are after the panels, as they find panels they add and measure the clusters once
         // they face the screen, and after the skill slots, since the skill row's end is the equipment slot as fitted.
         private IStyler[] stylers;
+        private BagIconsStyler bagIcons;
+        private BagPanelStyler bagPanels;
         // The same stylers in the order they are restored, which differs from the apply order: the tilt and the top
         // bars width go after the panels they were applied around, and the pause menu is restored last.
         private IStyler[] restoreOrder;
@@ -54,6 +56,7 @@ namespace SevenUI
 
         // Read by the SevenUI.Tests plugin.
         public CountdownStyler Countdowns => countdowns;
+        public BagPanelStyler BagPanels => bagPanels;
 
         private void Awake()
         {
@@ -83,19 +86,21 @@ namespace SevenUI
             NowPlayingPanel nowPlayingPanel = new NowPlayingPanel(root, nowPlaying);
             TopBarsWidth topBars = new TopBarsWidth(root);
             HudMargins margins = new HudMargins(hud, root, skillSlots);
+            bagIcons = new BagIconsStyler(root);
+            bagPanels = new BagPanelStyler(hud, root);
             stylers = new IStyler[]
             {
                 tilt, runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper,
-                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel,
+                scoreboard, chat, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons, bagPanels,
             };
             restoreOrder = new IStyler[]
             {
                 runInfo, rightInfoBar, playerBars, skillSlots, top, countdowns, itemIcons, allyCards, prompts, pickers, droneScrapper, scoreboard,
-                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel,
+                chat, tilt, topBars, margins, fontSwapper, pause, music, nowPlayingPanel, bagIcons, bagPanels,
             };
             updateOrder = new IStyler[]
             {
-                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars,
+                runInfo, prompts, pickers, droneScrapper, playerBars, top, countdowns, skillSlots, scoreboard, chat, allyCards, pause, music, nowPlayingPanel, margins, topBars, bagIcons, bagPanels,
             };
             watched = new[]
             {
@@ -113,6 +118,8 @@ namespace SevenUI
                 SevenUIPlugin.Settings.RestyleTooltips,
                 SevenUIPlugin.Settings.TimerHundredths,
                 SevenUIPlugin.Settings.ShowHealthRegen,
+                SevenUIPlugin.Settings.DrifterBagIcons,
+                SevenUIPlugin.Settings.DrifterBagPanel,
             };
             foreach (ConfigEntry<bool> setting in watched)
             {
@@ -128,6 +135,10 @@ namespace SevenUI
             tooltips.Update();
             // Static and shared by every HUD, and safe to repeat from each, so not one of the HUD's stylers.
             DamageNumberFont.Update(SevenUIPlugin.Settings.MonospaceDamageNumbers.Value);
+            PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value,
+                SevenUIPlugin.Settings.RadarGameKinds.Value, SevenUIPlugin.Settings.GroundPingPin.Value);
+            EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
+            PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))
@@ -214,6 +225,9 @@ namespace SevenUI
             output.AppendLine($"  tooltips restyled: {tooltips.StyledCount}");
             pause.Describe(output);
             output.AppendLine($"  monospace damage numbers: {DamageNumberFont.Applied}");
+            PingIcons.Describe(output);
+            EdgeArrows.Describe(output);
+            PingNameFont.Describe(output);
         }
 
         private void OnDestroy()
@@ -222,8 +236,9 @@ namespace SevenUI
             {
                 setting.SettingChanged -= OnSettingChanged;
             }
-            // Everything else restyled lies under the HUD and goes with it.
+            // Everything else restyled lies under the HUD and goes with it; the bag icons' canvas event doesn't.
             music?.Restore();
+            bagIcons?.Detach();
         }
     }
 }
