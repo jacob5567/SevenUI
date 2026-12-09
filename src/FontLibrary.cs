@@ -21,6 +21,7 @@ namespace SevenUI
 
         private static bool baked;
         private static TMP_FontAsset body;
+        private static TMP_FontAsset semiBold;
         private static bool condensedBaked;
         private static TMP_FontAsset condensed;
         private static readonly Dictionary<(Material, TMP_FontAsset), Material> RetargetedMaterials =
@@ -40,7 +41,7 @@ namespace SevenUI
             {
                 baked = true;
                 body = BakeEmbedded(MediumResource, "Barlow Medium", template);
-                TMP_FontAsset semiBold = BakeEmbedded(SemiBoldResource, "Barlow SemiBold", template);
+                semiBold = BakeEmbedded(SemiBoldResource, "Barlow SemiBold", template);
                 if (body && semiBold)
                 {
                     body.fontWeightTable[BoldWeightIndex].regularTypeface = semiBold;
@@ -52,6 +53,13 @@ namespace SevenUI
                 }
             }
             return body;
+        }
+
+        // Barlow SemiBold on its own (Body's bold), for the names over pings, or null if baking failed.
+        public static TMP_FontAsset SemiBold(Material template)
+        {
+            Body(template);
+            return semiBold;
         }
 
         // Barlow Condensed SemiBold, for numbers such as the run timer, with Barlow Condensed Bold as its bold for the

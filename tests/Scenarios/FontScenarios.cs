@@ -3,19 +3,25 @@ using System.Collections.Generic;
 using System.Linq;
 using ModTestRunner;
 using RoR2;
+using RoR2.UI;
 using TMPro;
 using UnityEngine;
 
 namespace SevenUI.Tests
 {
     // The BarlowFont setting: HUD text is drawn in Barlow (the run timer in Barlow Condensed), including text the HUD
-    // gains later, and goes back to the game's font when the setting is turned off.
+    // gains later, and goes back to the game's font when the setting is turned off. Also the BarlowPingNames and
+    // MonospaceDamageNumbers settings.
     internal static class FontScenarios
     {
         // Any hit that procs: the lenses do the killing.
         private const float FakeNumbersHit = 10f;
         // How far a line's middle may sit from its capitals' middle, as a share of the font's size.
         private const float CapitalsTolerance = 0.005f;
+        // How far ahead of the player the ground is pinged, and how long its name may take to change font.
+        private const float PingDistance = 5f;
+        private const float PingTimeout = 3f;
+        private const string PingNameFontName = "Barlow SemiBold";
 
         public static IEnumerable<Scenario> All()
         {
@@ -30,6 +36,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "lens_fake_numbers_narrowed", Stages.TitanicPlains, LensFakeNumbersNarrowed);
             yield return new Scenario(1, "turning_off_restores_game_font", Stages.TitanicPlains, TurningOffRestoresGameFont);
             yield return new Scenario(1, "lookingglass_stats_use_barlow", Stages.TitanicPlains, LookingGlassStatsUseBarlow);
+            yield return new Scenario(1, "ping_name_uses_barlow", Stages.TitanicPlains, PingNameUsesBarlow);
         }
 
         private static IEnumerator HudTextUsesBarlow(Harness h)
@@ -141,6 +148,55 @@ namespace SevenUI.Tests
             yield return h.ExpectHudGameFont();
             h.SetConfig(SevenUIPlugin.Settings.BarlowFont, true);
             yield return h.ExpectHudBarlow();
+        }
+
+        // The name over a ping is drawn in Barlow SemiBold with a soft shadow (TMP's underlay) and no outline
+        // (PingNameFont), and goes back to the game's font and material with BarlowPingNames off.
+        private static IEnumerator PingNameUsesBarlow(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.BarlowPingNames, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            Vector3 spot = Harness.LocalBody.footPosition + Harness.LocalBody.transform.forward * PingDistance;
+            // As AttemptPing does on a hit with nothing to name: a ping of the ground.
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = true, origin = spot, normal = Vector3.up });
+            TMP_Text name = null;
+            yield return h.Until(() => (name = PingName()) && name.font && name.font.name == PingNameFontName,
+                () => $"the ping's name in {PingNameFontName}, not {(name && name.font ? name.font.name : "nothing")}",
+                PingTimeout);
+            Material material = name.fontSharedMaterial;
+            if (!material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay))
+            {
+                throw h.Fail($"the ping's name has no soft shadow ({material.name})");
+            }
+            if (material.IsKeywordEnabled(ShaderUtilities.Keyword_Outline) ||
+                material.HasProperty(ShaderUtilities.ID_OutlineWidth) && material.GetFloat(ShaderUtilities.ID_OutlineWidth) > 0f)
+            {
+                throw h.Fail($"the ping's name keeps the game's outline ({material.name})");
+            }
+            h.Log($"ping name \"{name.text}\" in {name.font.name}, {material.name}");
+
+            h.SetConfig(SevenUIPlugin.Settings.BarlowPingNames, false);
+            yield return h.Until(() => !name.font.name.StartsWith(Texts.BarlowFontPrefix),
+                () => $"the ping's name back in the game's font with BarlowPingNames off, not {name.font.name}", PingTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowPingNames, true);
+            yield return h.Until(() => name.font.name == PingNameFontName,
+                () => $"the ping's name in Barlow again, not {name.font.name}", PingTimeout);
+        }
+
+        private static TMP_Text PingName()
+        {
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (ping && ping.pingType == PingIndicator.PingType.Default && ping.pingText && ping.pingText.enabled)
+                {
+                    return ping.pingText;
+                }
+            }
+            return null;
         }
 
         // LookingGlass copies the objective panel for its stats, so the copy must end up in Barlow too.

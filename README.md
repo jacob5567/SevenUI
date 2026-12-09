@@ -8,7 +8,7 @@ Found a bug or have an idea? Open an issue on [GitHub](https://github.com/jacob5
 
 ## What it changes
 
-- **Text:** Barlow throughout the HUD, Barlow Condensed for timers, levels and cooldowns, and JetBrains Mono for damage numbers.
+- **Text:** Barlow throughout the HUD and for the names over pings, Barlow Condensed for timers, levels and cooldowns, and JetBrains Mono for damage numbers.
 - **Panels and bars:** flat and translucent, with the HUD facing the screen squarely and sitting closer to its edges.
 - **Health:** the barrier as a gold strip along the top, curses and one-shot protection as stripes, and the numbers as text.
 - **Run info:** the timer, difficulty or Eclipse level, stage, Karma and artifacts in one panel.
@@ -54,6 +54,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 |---|---|---|
 | `BarlowFont` | true | Draw HUD text in Barlow. |
 | `MonospaceDamageNumbers` | true | Draw damage numbers in JetBrains Mono. |
+| `BarlowPingNames` | true | Draw the name and distance over each ping in Barlow with a soft shadow instead of the game's outlined font. |
 | `FlatPanels` | true | The flat look: panels, bars, slots, scoreboard, tooltips, pickers, countdown panels, the pause menu and dialog boxes. Off brings back the game's look. |
 | `TightMargins` | true | Keep the HUD near the screen's edges, as on SevenUI's design. Only with `FlatPanels` on. |
 | `ScoreboardBesideRunInfo` | true | Place the scoreboard near the top of the screen, beside the run info. Only with `FlatPanels` on. |

@@ -138,6 +138,7 @@ namespace SevenUI
             PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value,
                 SevenUIPlugin.Settings.RadarGameKinds.Value, SevenUIPlugin.Settings.GroundPingPin.Value);
             EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
+            PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))
@@ -226,6 +227,7 @@ namespace SevenUI
             output.AppendLine($"  monospace damage numbers: {DamageNumberFont.Applied}");
             PingIcons.Describe(output);
             EdgeArrows.Describe(output);
+            PingNameFont.Describe(output);
         }
 
         private void OnDestroy()
