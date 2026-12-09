@@ -5,12 +5,14 @@ using RoR2;
 using RoR2.UI;
 using UnityEngine;
 using UnityEngine.Networking;
+using UnityEngine.UI;
 
 namespace SevenUI.Tests
 {
     // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
     // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the markers
-    // drawn in the same style: the ground ping's pin (PingIcons) and the screen-edge arrows (EdgeArrows).
+    // drawn in the same style: the ground ping's pin (PingIcons), the screen-edge arrows (EdgeArrows) and the dead ally
+    // mark (AllyDeadMarks).
     internal static class ObjectIconScenarios
     {
         private const string IconPrefix = "SevenUI_";
@@ -26,8 +28,11 @@ namespace SevenUI.Tests
         private const string PinIcon = "ping_pin";
         private const string PinRingName = "SevenUI_PinRing";
         private const string ArrowIcon = "edge_arrow";
+        private const string DeadIcon = "dead_mark";
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
+        // The game destroys a dead drone's master a second after its death; well past that.
+        private const float DeathTimeout = 5f;
 
         // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
         private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
@@ -53,6 +58,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
             yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
             yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
+            yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -700,6 +706,47 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.EdgeArrows, true);
             yield return h.Until(() => arrows.TrueForAll(arrow => arrow.sprite.name == IconPrefix + ArrowIcon),
                 () => $"SevenUI's arrow with EdgeArrows back on, not {SpriteNames(arrows)}", IconTimeout);
+        }
+
+        // A drone's card carries SevenUI's dead mark, untinted, and shows it once the drone dies; with DeadAllyMark off,
+        // the game's red X.
+        private static IEnumerator DeadMark(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, true);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterMaster drone = drones[0];
+            Image dead = null;
+            yield return h.Until(() => (dead = DeadImage(h, drone)) && dead.sprite && dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark on the drone's card, not {(dead && dead.sprite ? dead.sprite.name : "nothing")} " +
+                      h.Diagnosis(), IconTimeout);
+            if (dead.color != Color.white) throw h.Fail($"the dead mark is tinted {dead.color}");
+
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, false);
+            yield return h.Until(() => !dead.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's dead mark with DeadAllyMark off, not {dead.sprite.name}", IconTimeout);
+            if (dead.color == Color.white) throw h.Fail("the game's dead mark wasn't given back its color");
+            h.Log($"dead mark: the game's {dead.sprite.name} in {dead.color}");
+            h.SetConfig(SevenUIPlugin.Settings.DeadAllyMark, true);
+            yield return h.Until(() => dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark with DeadAllyMark back on, not {dead.sprite.name}", IconTimeout);
+
+            drone.GetBody().healthComponent.Suicide();
+            yield return h.Until(() => dead && dead.enabled && dead.gameObject.activeInHierarchy &&
+                                       dead.sprite.name == IconPrefix + DeadIcon,
+                () => $"SevenUI's dead mark shown on the dead drone's card {h.Diagnosis()}", DeathTimeout);
+            yield return h.Screenshot("dead_mark");
+        }
+
+        private static Image DeadImage(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in AllyCardChecks.Cards(h))
+            {
+                if (card && card.sourceMaster == master && card.healthBar) return card.healthBar.deadImage;
+            }
+            return null;
         }
 
         private static SpriteRenderer GroundPingRenderer()

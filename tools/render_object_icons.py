@@ -6,8 +6,8 @@ on the G1 review pages. ObjectIcons loads the PNGs and shows them on Drifter's b
 Scanner's markers. multishop.svg is the whole three-terminal shop (what Drifter bags); terminal.svg is one of its
 terminals. teleporter_mono.svg is the teleporter's lines in white, for the teleporter's own marker, which the game
 tints by its charge state; teleporter_dot.svg is its red dot, drawn over the marker untinted. bag_weight.svg is the
-weight sign on the bag panel, white so the panel tints it by weight. The ground ping's pin, and the screen-edge arrow
-are described at UNSCALED. Each PNG is SIZE pixels wide on a transparent background, square unless
+weight sign on the bag panel, white so the panel tints it by weight. The ground ping's pin, the screen-edge arrow and
+the dead ally mark are described at UNSCALED. Each PNG is SIZE pixels wide on a transparent background, square unless
 its viewBox isn't.
 
 Sizes are evened out here, not in the drawings: a tall, narrow icon (the barrel) filling the same height as a square
@@ -41,8 +41,8 @@ TELEPORTER = "teleporter"
 TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
 # Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its lines, and ping_pin_ring, the ring
 # drawn over them in the ping's color), the arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68
-# canvas, pointing down as the game's does).
-UNSCALED = ("bag_weight", "ping_pin", "ping_pin_ring", "edge_arrow")
+# canvas, pointing down as the game's does) and the dead ally mark (dead_mark).
+UNSCALED = ("bag_weight", "ping_pin", "ping_pin_ring", "edge_arrow", "dead_mark")
 VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
 # A pixel counts as drawn above this alpha.
 ALPHA_THRESHOLD = 40
