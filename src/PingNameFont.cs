@@ -49,8 +49,8 @@ namespace SevenUI
             originals[text] = (font, text.fontSharedMaterial);
             FontLibrary.AddFallback(barlow, font);
             text.font = barlow;
-            // Setting the font resets the material to the font's own. The game's outline goes, for a soft shadow.
-            text.fontSharedMaterial = FontLibrary.SoftShadow(FontLibrary.Plain(FontLibrary.Retarget(template, barlow)));
+            // Setting the font resets the material to the font's own. The game's outline goes, for a wide dark shadow.
+            text.fontSharedMaterial = FontLibrary.StrongShadow(FontLibrary.Plain(FontLibrary.Retarget(template, barlow)));
         }
 
         private static void RestoreAll()

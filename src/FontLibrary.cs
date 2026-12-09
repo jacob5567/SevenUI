@@ -29,9 +29,15 @@ namespace SevenUI
         private static readonly Dictionary<Material, Material> ShadowlessMaterials = new Dictionary<Material, Material>();
         private static readonly Dictionary<Material, Material> PlainMaterials = new Dictionary<Material, Material>();
         private static readonly Dictionary<Material, Material> ShadowedMaterials = new Dictionary<Material, Material>();
+        // Materials from StrongShadow, by source material.
+        private static readonly Dictionary<Material, Material> StrongShadowedMaterials = new Dictionary<Material, Material>();
         // The soft shadow's spread and blur, in TMP's underlay units (fractions of the glyphs' distance field).
         private const float ShadowDilate = 0.5f;
         private const float ShadowSoftness = 0.6f;
+        // The stronger shadow spreads further and is fully opaque, for text in the world over any background.
+        private const float StrongShadowDilate = 0.85f;
+        private const float StrongShadowSoftness = 0.7f;
+        private const float StrongShadowAlpha = 1f;
 
         // Barlow Medium with Barlow SemiBold as its bold and Barlow Medium Italic as its italic, or null if baking
         // failed. The template material is a game font's, so the baked asset's own material uses the game's text shader.
@@ -130,19 +136,34 @@ namespace SevenUI
         // over its picture.
         public static Material SoftShadow(Material source)
         {
-            if (!ShadowedMaterials.TryGetValue(source, out Material material) || !material)
+            return Shadowed(source, ShadowedMaterials, " (soft shadow)", Palette.TextShadow, ShadowDilate, ShadowSoftness);
+        }
+
+        // Like SoftShadow, but wider and darker: the names over pings, which sit over the world's bright and busy scenes.
+        public static Material StrongShadow(Material source)
+        {
+            Color color = Palette.TextShadow;
+            color.a = StrongShadowAlpha;
+            return Shadowed(source, StrongShadowedMaterials, " (strong shadow)", color, StrongShadowDilate,
+                StrongShadowSoftness);
+        }
+
+        private static Material Shadowed(Material source, Dictionary<Material, Material> cache, string suffix, Color color,
+            float dilate, float softness)
+        {
+            if (!cache.TryGetValue(source, out Material material) || !material)
             {
-                material = new Material(source) { name = source.name + " (soft shadow)" };
+                material = new Material(source) { name = source.name + suffix };
                 material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
                 if (material.HasProperty(ShaderUtilities.ID_UnderlayColor))
                 {
-                    material.SetColor(ShaderUtilities.ID_UnderlayColor, Palette.TextShadow);
+                    material.SetColor(ShaderUtilities.ID_UnderlayColor, color);
                 }
                 SetIfPresent(material, ShaderUtilities.ID_UnderlayOffsetX, 0f);
                 SetIfPresent(material, ShaderUtilities.ID_UnderlayOffsetY, 0f);
-                SetIfPresent(material, ShaderUtilities.ID_UnderlayDilate, ShadowDilate);
-                SetIfPresent(material, ShaderUtilities.ID_UnderlaySoftness, ShadowSoftness);
-                ShadowedMaterials[source] = material;
+                SetIfPresent(material, ShaderUtilities.ID_UnderlayDilate, dilate);
+                SetIfPresent(material, ShaderUtilities.ID_UnderlaySoftness, softness);
+                cache[source] = material;
             }
             return material;
         }
