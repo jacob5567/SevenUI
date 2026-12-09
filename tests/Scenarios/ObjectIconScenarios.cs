@@ -33,6 +33,9 @@ namespace SevenUI.Tests
         private const string ArrowIcon = "edge_arrow";
         private const string DeadIcon = "dead_mark";
         private const string DroneUpgradeIcon = "drone_upgrade";
+        // A combat, a healing and a utility drone (Gunner, Healing and Transport Drones), for Operator's queue.
+        private static readonly string[] OperatorQueueMasters = { "Drone1Master", "Drone2Master", "HaulerDroneMaster" };
+        private const float OperatorQueueTimeout = 5f;
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
         // The game destroys a dead drone's master a second after its death; well past that.
@@ -66,6 +69,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
             yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
             yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
+            yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -776,6 +780,130 @@ namespace SevenUI.Tests
                 () => $"SevenUI's upgrade arrow with DroneUpgradeMark back on, not {badge.sprite.name}", IconTimeout);
             yield return h.Screenshot("drone_upgrade");
         }
+
+        // As Operator (DroneTech in code) with a Gunner, a Healing and a Transport Drone of its own: each slot of the
+        // queue over the utility skill shows SevenUI's icon for its drone's kind (from the drone's DroneDef), in the
+        // kind's color or grey while the drone isn't ready, on a rounded cell and without the game's outline; with
+        // OperatorQueue off each slot is the game's again (its icon and color, its outline, its cell), and on again
+        // SevenUI's. Which drone a slot is for is read from the portrait the game put in it. Skipped without the
+        // expansion. A drone that isn't ready is checked only if the game happens to show one.
+        private static IEnumerator OperatorQueue(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, true);
+            yield return h.TurnInto(GameNames.DroneTech);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            foreach (string master in OperatorQueueMasters)
+            {
+                yield return Allies.SummonDrones(h, master, 1, drones);
+            }
+            CharacterBody body = Harness.LocalBody;
+            DroneTechController controller = body.GetComponent<DroneTechController>();
+            DroneTechSurvivorUIController ui = body.GetComponent<DroneTechSurvivorUIController>();
+            if (!controller || !ui) throw h.Fail("Operator has no drone controller or queue display");
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, true) == null,
+                () => OperatorQueueProblem(controller, ui, true) + " " + h.Diagnosis(), OperatorQueueTimeout);
+            LogOperatorCell(h, ui);
+            yield return h.Screenshot("operator_queue");
+
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, false);
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, false) == null,
+                () => "with OperatorQueue off, " + OperatorQueueProblem(controller, ui, false), OperatorQueueTimeout);
+            yield return h.Screenshot("operator_queue_game");
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, true);
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, true) == null,
+                () => "with OperatorQueue back on, " + OperatorQueueProblem(controller, ui, true), OperatorQueueTimeout);
+        }
+
+        // What is wrong with the queue's slots for the look expected, or null when all three show a drone as expected.
+        private static string OperatorQueueProblem(DroneTechController controller, DroneTechSurvivorUIController ui, bool sevenUI)
+        {
+            ChildLocator overlay = ui.overlayInstanceChildLocator;
+            if (!overlay) return "no queue display";
+            Transform queueTransform = overlay.FindChild("Secondary Queue");
+            ChildLocator queue = queueTransform ? queueTransform.GetComponent<ChildLocator>() : null;
+            if (!queue) return "no Secondary Queue in the display";
+            for (int i = 0; i < OperatorQueueMasters.Length; i++)
+            {
+                Transform slotTransform = queue.FindChild("Drone " + (i + 1));
+                ChildLocator slot = slotTransform ? slotTransform.GetComponent<ChildLocator>() : null;
+                RawImage type = Part<RawImage>(slot, "Type");
+                RawImage portrait = Part<RawImage>(slot, "Icon");
+                RawImage outline = Part<RawImage>(slot, "Outline");
+                // The visible cell is the image masking the icon; the locator's "Content" is the slot's clear click target.
+                Image content = type && type.transform.parent ? type.transform.parent.GetComponent<Image>() : null;
+                if (!type || !portrait || !content) return $"slot {i + 1} is missing its parts";
+                if (!portrait.gameObject.activeSelf || !portrait.texture) return $"slot {i + 1} shows no drone";
+                DroneInfo drone = controller.AllDrones.Find(info => info.characterBody && info.characterBody.portraitIcon == portrait.texture);
+                if (drone == null) return $"slot {i + 1} shows {portrait.texture.name}, the portrait of none of the player's drones";
+                bool ready = controller.DroneQueue.Contains(drone);
+                string name = $"slot {i + 1} ({drone.characterBody.name}, {drone.type}, {(ready ? "ready" : "not ready")})";
+                if (sevenUI)
+                {
+                    string icon = IconPrefix + (drone.type == DroneType.Combat ? "operator_combat"
+                        : drone.type == DroneType.Healing ? "operator_healing" : "operator_utility");
+                    Color color = !ready ? Palette.HeaderSubtle
+                        : drone.type == DroneType.Combat ? Palette.CountLegendary
+                        : drone.type == DroneType.Healing ? Palette.Health : Palette.CountVoid;
+                    if (!type.gameObject.activeSelf || !type.texture || type.texture.name != icon)
+                    {
+                        return $"{name} shows {(type.texture ? type.texture.name : "no icon")} (shown: {type.gameObject.activeSelf}), not {icon}";
+                    }
+                    if (!Close(type.color, color)) return $"{name}'s icon is {type.color}, not {color}";
+                    if (content.sprite != FlatSprite.Rounded) return $"{name}'s cell is {(content.sprite ? content.sprite.name : "no sprite")}, not rounded";
+                    if (outline && outline.color.a > 0f) return $"{name} still has the game's outline, {outline.color}";
+                    continue;
+                }
+                if (content.sprite == FlatSprite.Rounded) return $"{name}'s cell is still SevenUI's rounded one";
+                if (!ready)
+                {
+                    if (type.gameObject.activeSelf) return $"{name} shows an icon, which the game hides for a drone not ready";
+                    if (outline && !Close(outline.color, ui.UnReadyColor)) return $"{name}'s outline is {outline.color}, not {ui.UnReadyColor}";
+                    continue;
+                }
+                Texture gameIcon = drone.type == DroneType.Combat ? ui.DamageIcon : drone.type == DroneType.Healing ? ui.HealingIcon : ui.UtilityIcon;
+                Color gameColor = drone.type == DroneType.Combat ? ui.DamageColor : drone.type == DroneType.Healing ? ui.HealingColor : ui.UtilityColor;
+                if (type.texture != gameIcon) return $"{name} shows {(type.texture ? type.texture.name : "no icon")}, not the game's {gameIcon.name}";
+                if (!Close(type.color, gameColor)) return $"{name}'s icon is {type.color}, not the game's {gameColor}";
+                if (outline && !Close(outline.color, gameColor)) return $"{name}'s outline is {outline.color}, not the game's {gameColor}";
+            }
+            return null;
+        }
+
+        // Each slot's parts as drawn (paths, rects, scales, colors), for a look that only shows on screen.
+        private static void LogOperatorCell(Harness h, DroneTechSurvivorUIController ui)
+        {
+            ChildLocator queue = ui.overlayInstanceChildLocator.FindChild("Secondary Queue").GetComponent<ChildLocator>();
+            for (int i = 1; i <= 3; i++)
+            {
+                Transform slot = queue.FindChild("Drone " + i);
+                h.Log($"operator slot {i}: {slot.name} rect {((RectTransform)slot).rect.size} scale {slot.localScale}");
+                foreach (Graphic graphic in slot.GetComponentsInChildren<Graphic>(true))
+                {
+                    RectTransform rect = graphic.rectTransform;
+                    h.Log($"  {Path(rect, slot)} {graphic.GetType().Name} active {graphic.gameObject.activeInHierarchy} rect {rect.rect.size} " +
+                          $"at {rect.anchoredPosition} scale {rect.localScale} color {graphic.color} mask {graphic.GetComponent<Mask>() != null}");
+                }
+            }
+        }
+
+        private static string Path(Transform part, Transform root)
+        {
+            string path = part.name;
+            for (Transform at = part.parent; at && at != root; at = at.parent) path = at.name + "/" + path;
+            return path;
+        }
+
+        private static T Part<T>(ChildLocator parts, string entry) where T : Component
+        {
+            Transform part = parts ? parts.FindChild(entry) : null;
+            return part ? part.GetComponent<T>() : null;
+        }
+
+        private static bool Close(Color a, Color b) =>
+            Mathf.Abs(a.r - b.r) < TintTolerance && Mathf.Abs(a.g - b.g) < TintTolerance &&
+            Mathf.Abs(a.b - b.b) < TintTolerance && Mathf.Abs(a.a - b.a) < TintTolerance;
 
         private static Image DroneUpgradeImage(Harness h, CharacterMaster master)
         {

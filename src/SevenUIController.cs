@@ -48,6 +48,8 @@ namespace SevenUI
         // Not in the list: it runs whether or not FlatPanels is on (it restyles only the font then), and has nothing to
         // restore, as the game makes each tooltip new.
         private TooltipStyler tooltips;
+        // Not in the list: the game refills the queue on its own, so it is kept styled every frame, and restored by state.
+        private OperatorQueue operatorQueue;
         private int lastHierarchyCount = -1;
 
         public PickerStyler Pickers => pickers;
@@ -80,6 +82,7 @@ namespace SevenUI
             ChatStyler chat = new ChatStyler(root);
             tilt = new TiltFlattener(root);
             tooltips = new TooltipStyler(hud, root);
+            operatorQueue = new OperatorQueue(hud, root);
             // The pause menu is its own canvas, outside the HUD, made each time it opens.
             pause = new PauseScreenStyler(hud, root);
             music = new MusicDisplayStyler(nowPlaying);
@@ -140,6 +143,7 @@ namespace SevenUI
             EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
             PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
             CostHologramFont.Update(SevenUIPlugin.Settings.BarlowCosts.Value);
+            operatorQueue.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.OperatorQueue.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))
@@ -224,6 +228,7 @@ namespace SevenUI
                 }
             }
             output.AppendLine($"  tooltips restyled: {tooltips.StyledCount}");
+            operatorQueue.Describe(output);
             pause.Describe(output);
             output.AppendLine($"  monospace damage numbers: {DamageNumberFont.Applied}");
             PingIcons.Describe(output);
