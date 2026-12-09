@@ -14,8 +14,9 @@ namespace SevenUI
     // (its glow and drop shadow) is kept, retargeted to Barlow. Languages the game draws in another font keep it.
     internal static class CostHologramFont
     {
-        // The prefab every cost hologram is made from (PurchaseInteraction.GetHologramContentPrefab and the shops').
-        private const string PrefabKey = "RoR2/Base/Common/VFX/HologramContent/CostHologramContent.prefab";
+        // The prefab every cost hologram is made from: PurchaseInteraction.GetHologramContentPrefab and the shops' load
+        // "Prefabs/CostHologramContent" through LegacyResourcesAPI, which looks it up by this GUID.
+        private const string PrefabKey = "f71c9d1c742f47442a04662508bae873";
 
         private static TextMeshPro prefabText;
         private static TMP_FontAsset originalFont;
@@ -60,7 +61,10 @@ namespace SevenUI
             FontLibrary.AddFallback(barlow, font);
             barlowMaterial = FontLibrary.Retarget(template, barlow);
             applied = true;
-            foreach (CostHologramContent content in Shown())
+            // The prefab, for copies made later, then the copies on screen. They are searched only when the setting
+            // changes; the search skips the prefab asset, which (like any asset) counts as inactive.
+            SetFont(prefabText, originalFont, barlow, barlowMaterial);
+            foreach (CostHologramContent content in Object.FindObjectsOfType<CostHologramContent>())
             {
                 SetFont(content.targetTextMesh, originalFont, barlow, barlowMaterial);
             }
@@ -70,23 +74,13 @@ namespace SevenUI
         {
             applied = false;
             if (!barlow || !originalFont) return;
-            foreach (CostHologramContent content in Shown())
+            SetFont(prefabText, barlow, originalFont, originalMaterial);
+            foreach (CostHologramContent content in Object.FindObjectsOfType<CostHologramContent>())
             {
                 SetFont(content.targetTextMesh, barlow, originalFont, originalMaterial);
             }
             barlow = null;
             barlowMaterial = null;
-        }
-
-        // The prefab's copies on screen, and the prefab itself. Only searched when the setting changes.
-        private static System.Collections.Generic.IEnumerable<CostHologramContent> Shown()
-        {
-            foreach (CostHologramContent content in Object.FindObjectsOfType<CostHologramContent>())
-            {
-                if (content) yield return content;
-            }
-            CostHologramContent prefab = prefabText ? prefabText.GetComponentInParent<CostHologramContent>() : null;
-            if (prefab) yield return prefab;
         }
 
         // A text still in the font it is changed from gets the new one; setting the font resets the material, so the

@@ -201,7 +201,7 @@ namespace SevenUI.Tests
             yield return h.StandBefore(chest.gameObject);
             TMP_Text cost = null;
             yield return h.Until(() => (cost = CostText(chest.gameObject)) && cost.font && cost.font.name == CostFontName,
-                () => $"the chest's cost in {CostFontName}, not {(cost && cost.font ? cost.font.name : "no cost shown")}",
+                () => $"the chest's cost in {CostFontName}, not {(cost && cost.font ? cost.font.name : "no cost shown")} {h.Diagnosis()}",
                 PingTimeout);
             h.Log($"chest cost \"{cost.text}\" in {cost.font.name}, {cost.fontSharedMaterial.name}");
 
