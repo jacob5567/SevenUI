@@ -660,7 +660,7 @@ namespace SevenUI.Tests
                 body.velocity = Vector3.zero;
                 body.isKinematic = true;
             }
-            yield return h.StandBefore(picker.gameObject, StandDistance);
+            yield return h.StandInView(picker.gameObject, StandDistance);
             Interactor interactor = Harness.LocalBody.GetComponent<Interactor>();
             if (!interactor) throw h.Fail("the player body has no Interactor");
             // Every panel this opens is closed afterwards, set up before opening: the game can make a panel and then
