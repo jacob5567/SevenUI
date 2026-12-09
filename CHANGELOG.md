@@ -1,3 +1,12 @@
+## 1.12.0
+
+- Objects have their own icons: one per kind (a chest, each shrine, a drone, a printer, a portal...) on pings, the Radar Scanner's markers, the teleporter's marker, Drifter's bag display and the inspect panel under the scoreboard, in place of the game's few shared icons. Anything without its own icon shows SevenUI's question mark, as do allies without a portrait. A new `RadarGameKinds` setting keeps the radar's markers to the game's own kinds of object.
+- Drifter's bag shows what she carries in a panel above her skills: its icon, name and weight, and a pip for each smack it can still take before it breaks. A creature shows its health instead.
+- A ping of the ground shows a map pin in the game's color in place of the running figure.
+- The arrows at the screen's edge that point to bosses, allies, pings, the radar's markers and the teleporter are SevenUI's own, in each one's color.
+- A dead ally's portrait on the ally cards shows SevenUI's red X.
+- The names and distances over pings use Barlow with the chat's drop shadow.
+
 ## 1.11.0
 
 - The Wandering CHEF's crafting dialog is restyled like the item pickers: the two ingredients and the result as cards in a row ("Uses 1 of your 2" under each ingredient), your items as a scrolling grid of slots, the hovered item's details, and Cancel and Confirm at the bottom. It keeps the game's window size, so RecipeHelper's sidebars still fit beside it.
