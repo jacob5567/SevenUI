@@ -11,7 +11,8 @@ namespace SevenUI
     // ping's in RebuildPing, from PingIndicator.GetInteractableIcon; a radar marker's when ChestRevealer.RevealedObject
     // spawns its PoiPositionIndicator; the teleporter's in its TeleporterChargingPositionIndicator prefab. This puts the
     // icon back each frame the game has changed it, at the size of the game's sprite, and puts the game's back when
-    // turned off. Static and shared by every HUD, like the pings.
+    // turned off. A ping of the ground ("wants to move here") gets SevenUI's map pin in place of the game's running
+    // figure. Static and shared by every HUD, like the pings.
     internal static class PingIcons
     {
         private sealed class Swap
@@ -35,6 +36,13 @@ namespace SevenUI
         // The child of TeleporterChargingPositionIndicator that holds the teleporter's icon; the other tinted sprite is
         // the arrow shown when it is off screen.
         private const string TeleporterSpriteName = "TeleporterSprite";
+        // The ground ping's marker: the pin's lines and the ring in its middle (a sprite of its own drawn over them), both
+        // in the color the game gave its marker (the prefab's green).
+        private const string MovePinIcon = "ping_pin";
+        private const string MovePinRingIcon = "ping_pin_ring";
+        private const string MovePinRingName = "SevenUI_PinRing";
+        // The game's marker for a ground ping, one of PingIndicator.defaultPingGameObjects.
+        private const string MoveSpriteName = "texSprintIcon";
 
         private static readonly Dictionary<SpriteRenderer, Swap> swaps = new Dictionary<SpriteRenderer, Swap>();
         // Every position indicator looked at, and whether it is a radar marker (its target carries a RevealedObject).
@@ -44,26 +52,34 @@ namespace SevenUI
         private static readonly List<PositionIndicator> deadIndicators = new List<PositionIndicator>();
         private static int lastFrame = -1;
         private static bool lastGameKinds;
+        private static bool lastMovePin;
 
         public static int Count => swaps.Count;
 
         // Called by each HUD's controller every frame; the work runs once a frame. With radarGameKinds, a radar marker
         // shows only the kind of object the game's marker shows (ObjectIcons.KindKeyFor), as the scanner reveals objects
-        // through walls; pings keep each object's own icon.
-        public static void Update(bool enabled, bool radarGameKinds)
+        // through walls; pings keep each object's own icon. movePin shows the pin on pings of the ground.
+        public static void Update(bool enabled, bool radarGameKinds, bool movePin)
         {
             if (lastFrame == Time.frameCount) return;
             lastFrame = Time.frameCount;
-            if (!enabled || radarGameKinds != lastGameKinds)
+            if (!enabled || radarGameKinds != lastGameKinds || movePin != lastMovePin)
             {
-                // Turned off, or the radar's icons change: put the game's back, and pick them again below.
+                // Turned off, or what is shown changes: put the game's back, and pick them again below.
                 RestoreAll();
                 lastGameKinds = radarGameKinds;
+                lastMovePin = movePin;
                 if (!enabled) return;
             }
             foreach (PingIndicator ping in PingIndicator.instancesList)
             {
-                if (!ping || ping.pingType != PingIndicator.PingType.Interactable || !ping.pingTarget) continue;
+                if (!ping) continue;
+                if (ping.pingType == PingIndicator.PingType.Default)
+                {
+                    if (movePin) ShowMovePin(ping);
+                    continue;
+                }
+                if (ping.pingType != PingIndicator.PingType.Interactable || !ping.pingTarget) continue;
                 GameObject[] objects = ping.interactablePingGameObjects;
                 if (objects == null || objects.Length == 0 || !objects[0]) continue;
                 Show(objects[0].GetComponent<SpriteRenderer>(), ping.pingTarget);
@@ -77,6 +93,22 @@ namespace SevenUI
             }
             ShowTeleporterMarker();
             Prune();
+        }
+
+        // The game turns its marker on for a ground ping (RebuildPing); a pooled ping keeps the pin it was given.
+        private static void ShowMovePin(PingIndicator ping)
+        {
+            GameObject[] objects = ping.defaultPingGameObjects;
+            if (objects == null) return;
+            foreach (GameObject marker in objects)
+            {
+                SpriteRenderer renderer = marker ? marker.GetComponent<SpriteRenderer>() : null;
+                if (!renderer || !renderer.sprite) continue;
+                if (renderer.sprite.name == MoveSpriteName || swaps.ContainsKey(renderer))
+                {
+                    Show(renderer, ping.gameObject, MovePinIcon);
+                }
+            }
         }
 
         private static bool IsRadarMarker(PositionIndicator indicator)
@@ -114,12 +146,16 @@ namespace SevenUI
             if (swap != null) DestroyOverlay(swap);
             Sprite original = renderer.sprite;
             string key = keyOverride ?? (gameKind ? ObjectIcons.KindKeyFor(original) : ObjectIcons.KeyFor(target));
-            // The teleporter's marker keeps its own sprite's (larger) size; every other icon is the same size.
-            float width = key == TeleporterMarkerIcon && original ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
+            // The teleporter's marker and the ground ping's pin keep their own sprite's size (and the pin its place);
+            // every other icon is the same size.
+            bool pin = key == MovePinIcon;
+            bool ownSize = (key == TeleporterMarkerIcon || pin) && original;
+            float width = ownSize ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
+            Vector2 pivot = pin ? ObjectIcons.PivotOf(original) : new Vector2(0.5f, 0.5f);
             swap = new Swap
             {
-                Target = target, Original = original, Icon = ObjectIcons.IconSprite(key, width),
-                OriginalColor = renderer.color, KeepTint = keyOverride != null,
+                Target = target, Original = original, Icon = ObjectIcons.IconSprite(key, width, pivot),
+                OriginalColor = renderer.color, KeepTint = key == TeleporterMarkerIcon || pin,
             };
             swaps[renderer] = swap;
             if (SevenUIPlugin.Settings.DebugLogging.Value)
@@ -130,19 +166,29 @@ namespace SevenUI
             if (!swap.Icon) return;
             renderer.sprite = swap.Icon;
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
+            // The pin keeps the ping's tint, like the game's own marker.
             if (!swap.KeepTint) renderer.color = Color.white;
-            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width));
+            if (key == TeleporterMarkerIcon)
+            {
+                swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width), OverlayName, Color.white);
+            }
+            else if (pin)
+            {
+                swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(MovePinRingIcon, width, pivot), MovePinRingName,
+                    swap.OriginalColor);
+            }
         }
 
-        // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.
-        private static GameObject AddOverlay(SpriteRenderer renderer, Sprite sprite)
+        // A sprite drawn just over the renderer's, at the same place and size, in the given color.
+        private static GameObject AddOverlay(SpriteRenderer renderer, Sprite sprite, string name, Color color)
         {
             if (!sprite) return null;
-            GameObject overlay = new GameObject(OverlayName);
+            GameObject overlay = new GameObject(name);
             overlay.layer = renderer.gameObject.layer;
             overlay.transform.SetParent(renderer.transform, false);
             SpriteRenderer dot = overlay.AddComponent<SpriteRenderer>();
             dot.sprite = sprite;
+            dot.color = color;
             dot.sharedMaterial = renderer.sharedMaterial;
             dot.sortingLayerID = renderer.sortingLayerID;
             dot.sortingOrder = renderer.sortingOrder + 1;
@@ -197,7 +243,7 @@ namespace SevenUI
 
         public static void Describe(StringBuilder output)
         {
-            output.AppendLine($"  ping and radar icons: {swaps.Count}");
+            output.AppendLine($"  ping and radar icons: {swaps.Count} (ground pin {(lastMovePin ? "on" : "off")})");
             foreach (KeyValuePair<SpriteRenderer, Swap> pair in swaps)
             {
                 if (!pair.Key) continue;

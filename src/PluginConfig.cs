@@ -28,6 +28,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> PingIcons;
         public readonly ConfigEntry<bool> RadarGameKinds;
         public readonly ConfigEntry<bool> InspectIcons;
+        public readonly ConfigEntry<bool> GroundPingPin;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -101,6 +102,9 @@ namespace SevenUI
             InspectIcons = config.Bind("Icons", "InspectIcons", true,
                 "Show SevenUI's icon for an object (a chest, a shrine...) on the inspect panel under the scoreboard when Tab is " +
                 "pressed beside it. Off shows the game's picture. Items, equipment and drones keep theirs. Only with FlatPanels on.");
+            GroundPingPin = config.Bind("Icons", "GroundPingPin", true,
+                "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
+                "Off shows the game's. Only with PingIcons on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,

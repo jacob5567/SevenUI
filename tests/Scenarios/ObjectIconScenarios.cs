@@ -9,7 +9,8 @@ using UnityEngine.Networking;
 namespace SevenUI.Tests
 {
     // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
-    // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off.
+    // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the ground
+    // ping's pin, drawn in the same style (PingIcons).
     internal static class ObjectIconScenarios
     {
         private const string IconPrefix = "SevenUI_";
@@ -22,6 +23,10 @@ namespace SevenUI.Tests
         private const string TeleporterSprite = "TeleporterSprite";
         private const int MultishopTerminals = 3;
         private const string TerminalIcon = "terminal";
+        private const string PinIcon = "ping_pin";
+        private const string PinRingName = "SevenUI_PinRing";
+        // How far ahead of the player the ground is pinged.
+        private const float GroundPingDistance = 5f;
 
         // What the bag grabs (DrifterBag.Kinds) and the icon each should show.
         private static readonly Dictionary<string, string> BagIcons = new Dictionary<string, string>
@@ -45,6 +50,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_teleporter_states", Stages.TitanicPlains, TeleporterStates);
             yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
             yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
+            yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -589,6 +595,69 @@ namespace SevenUI.Tests
             foreach (SpriteRenderer child in marker.GetComponentsInChildren<SpriteRenderer>(true))
             {
                 if (child != marker) return child;
+            }
+            return null;
+        }
+
+        // A ping of the ground shows the pin at the game's marker's size and place, its lines and its ring in the
+        // marker's own color. With GroundPingPin off, the game's running figure in its color, and no ring.
+        private static IEnumerator GroundPing(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            Vector3 spot = Harness.LocalBody.footPosition + Harness.LocalBody.transform.forward * GroundPingDistance;
+            // As AttemptPing does on a hit with nothing to name: a ping of the ground.
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = true, origin = spot, normal = Vector3.up });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = GroundPingRenderer()) && renderer.sprite &&
+                                       renderer.sprite.name == IconPrefix + PinIcon,
+                () => $"the pin on the ground ping, not {(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} " +
+                      h.Diagnosis(), IconTimeout);
+            Sprite pin = renderer.sprite;
+            Color pinColor = renderer.color;
+            SpriteRenderer ring = renderer.transform.Find(PinRingName)?.GetComponent<SpriteRenderer>();
+            if (!ring || !ring.sprite) throw h.Fail("the pin has no ring");
+            // Read now: the ring is destroyed with the setting off.
+            Color ringColor = ring.color;
+
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's marker on the ground ping with GroundPingPin off, not {renderer.sprite.name}", IconTimeout);
+            yield return h.Until(() => !renderer.transform.Find(PinRingName), "the pin's ring gone with GroundPingPin off",
+                IconTimeout);
+            if (pinColor != renderer.color || ringColor != renderer.color)
+            {
+                throw h.Fail($"the pin was {pinColor} and its ring {ringColor}, the game's marker {renderer.color}");
+            }
+            if (renderer.color == Color.white) throw h.Fail("the game's marker wasn't given back its color");
+            float sizeError = Mathf.Abs(renderer.sprite.bounds.size.x - pin.bounds.size.x);
+            if (sizeError > 0.001f * pin.bounds.size.x)
+            {
+                throw h.Fail($"the pin is {pin.bounds.size.x:0.###} wide in the world, the game's marker " +
+                             $"{renderer.sprite.bounds.size.x:0.###}");
+            }
+            h.Log($"ground ping: the game's {renderer.sprite.name}, pin {pin.bounds.size.x:0.###} wide, ring {ringColor}");
+            h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, true);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + PinIcon && renderer.transform.Find(PinRingName),
+                () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
+        }
+
+        private static SpriteRenderer GroundPingRenderer()
+        {
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (!ping || ping.pingType != PingIndicator.PingType.Default || ping.defaultPingGameObjects == null) continue;
+                foreach (GameObject marker in ping.defaultPingGameObjects)
+                {
+                    SpriteRenderer renderer = marker ? marker.GetComponent<SpriteRenderer>() : null;
+                    if (renderer && renderer.gameObject.activeInHierarchy) return renderer;
+                }
             }
             return null;
         }

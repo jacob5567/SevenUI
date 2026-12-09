@@ -6,8 +6,8 @@ on the G1 review pages. ObjectIcons loads the PNGs and shows them on Drifter's b
 Scanner's markers. multishop.svg is the whole three-terminal shop (what Drifter bags); terminal.svg is one of its
 terminals. teleporter_mono.svg is the teleporter's lines in white, for the teleporter's own marker, which the game
 tints by its charge state; teleporter_dot.svg is its red dot, drawn over the marker untinted. bag_weight.svg is the
-weight sign on the bag panel, white so the panel tints it by weight. Each PNG is SIZE pixels square on a transparent
-background.
+weight sign on the bag panel, white so the panel tints it by weight. The ground ping's pin is described at UNSCALED. Each PNG is SIZE pixels wide on a transparent background, square unless
+its viewBox isn't.
 
 Sizes are evened out here, not in the drawings: a tall, narrow icon (the barrel) filling the same height as a square
 one (the printer) looks far smaller. Each icon is scaled about its drawn box's middle so the box's area matches
@@ -38,7 +38,10 @@ TELEPORTER_MAX_SIDE = 27.5
 # The teleporter's marker parts, which share the teleporter's transform.
 TELEPORTER = "teleporter"
 TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
-UNSCALED = ("bag_weight",)
+# Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its lines, and ping_pin_ring, the ring
+# drawn over them in the ping's color).
+UNSCALED = ("bag_weight", "ping_pin", "ping_pin_ring")
+VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
 # A pixel counts as drawn above this alpha.
 ALPHA_THRESHOLD = 40
 STROKE = re.compile(r'stroke-width="([0-9.]+)"')
@@ -47,8 +50,11 @@ SOURCE = os.path.join(ROOT, "art", "objecticons")
 OUT = os.path.join(ROOT, "textures", "objecticons")
 
 
+# SIZE pixels wide; as tall as the drawing's viewBox is for its width (SIZE for the square grid).
 def render(svg):
-    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=SIZE, output_height=SIZE)))
+    match = VIEWBOX.search(svg)
+    height = round(SIZE * float(match.group(2)) / float(match.group(1))) if match else SIZE
+    return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=SIZE, output_height=height)))
 
 
 # The drawn box in grid units: (left, top, right, bottom).

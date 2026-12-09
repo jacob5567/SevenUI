@@ -236,6 +236,13 @@ namespace SevenUI
             return name.Substring(0, open);
         }
 
+        // A game sprite's pivot, 0 to 1 across it; the middle for none.
+        public static Vector2 PivotOf(Sprite sprite)
+        {
+            if (!sprite || sprite.rect.width <= 0f || sprite.rect.height <= 0f) return new Vector2(0.5f, 0.5f);
+            return new Vector2(sprite.pivot.x / sprite.rect.width, sprite.pivot.y / sprite.rect.height);
+        }
+
         // The icon's texture, loaded from the DLL the first time; null if it is missing.
         public static Texture2D Texture(string key)
         {
@@ -247,15 +254,18 @@ namespace SevenUI
         }
 
         // The icon as a sprite worldWidth units wide, for a world-space ping or radar marker. Cached by key and size.
-        public static Sprite IconSprite(string key, float worldWidth)
+        public static Sprite IconSprite(string key, float worldWidth) => IconSprite(key, worldWidth, new Vector2(0.5f, 0.5f));
+
+        // The same, with its pivot (0 to 1 across the sprite) where a game sprite it replaces had its own, so it sits
+        // where that one did.
+        public static Sprite IconSprite(string key, float worldWidth, Vector2 pivot)
         {
             Texture2D texture = Texture(key);
             if (!texture) return null;
             float width = worldWidth > 0f ? worldWidth : 1f;
-            string cacheKey = key + "@" + width.ToString("R");
+            string cacheKey = key + "@" + width.ToString("R") + "@" + pivot.x.ToString("R") + "," + pivot.y.ToString("R");
             if (sprites.TryGetValue(cacheKey, out Sprite sprite) && sprite) return sprite;
-            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f),
-                texture.width / width);
+            sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), pivot, texture.width / width);
             sprite.name = "SevenUI_" + key;
             sprites[cacheKey] = sprite;
             return sprite;
