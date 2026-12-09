@@ -28,6 +28,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.BarlowFont));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.MonospaceDamageNumbers));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.BarlowPingNames));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.BarlowCosts));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.FlatPanels));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.TightMargins));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.ScoreboardBesideRunInfo));

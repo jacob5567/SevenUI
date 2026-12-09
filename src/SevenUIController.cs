@@ -139,6 +139,7 @@ namespace SevenUI
                 SevenUIPlugin.Settings.RadarGameKinds.Value, SevenUIPlugin.Settings.GroundPingPin.Value);
             EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
             PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
+            CostHologramFont.Update(SevenUIPlugin.Settings.BarlowCosts.Value);
             foreach (IStyler styler in updateOrder)
             {
                 if (applied.Contains(styler))
@@ -228,6 +229,7 @@ namespace SevenUI
             PingIcons.Describe(output);
             EdgeArrows.Describe(output);
             PingNameFont.Describe(output);
+            CostHologramFont.Describe(output);
         }
 
         private void OnDestroy()

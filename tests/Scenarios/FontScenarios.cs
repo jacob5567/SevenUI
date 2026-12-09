@@ -22,6 +22,9 @@ namespace SevenUI.Tests
         private const float PingDistance = 5f;
         private const float PingTimeout = 3f;
         private const string PingNameFontName = "Barlow SemiBold";
+        private const string CostFontName = "Barlow Condensed Bold";
+        // A lunar coin cost is drawn with the coin's sprite (COST_LUNARCOIN_FORMAT), which must stay.
+        private const string SpriteTag = "<sprite";
 
         public static IEnumerable<Scenario> All()
         {
@@ -37,6 +40,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "turning_off_restores_game_font", Stages.TitanicPlains, TurningOffRestoresGameFont);
             yield return new Scenario(1, "lookingglass_stats_use_barlow", Stages.TitanicPlains, LookingGlassStatsUseBarlow);
             yield return new Scenario(1, "ping_name_uses_barlow", Stages.TitanicPlains, PingNameUsesBarlow);
+            yield return new Scenario(1, "cost_uses_barlow_condensed", Stages.TitanicPlains, CostUsesBarlowCondensed);
         }
 
         private static IEnumerator HudTextUsesBarlow(Harness h)
@@ -185,6 +189,50 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.BarlowPingNames, true);
             yield return h.Until(() => name.font.name == PingNameFontName,
                 () => $"the ping's name in Barlow again, not {name.font.name}", PingTimeout);
+        }
+
+        // The cost over a chest and a Lunar Pod is drawn in Barlow Condensed Bold (CostHologramFont), the pod's with its
+        // coin sprite still in the text, and goes back to the game's font with BarlowCosts off.
+        private static IEnumerator CostUsesBarlowCondensed(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+            PurchaseInteraction chest = null;
+            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.SmallChest}", found => chest = found);
+            yield return h.StandBefore(chest.gameObject);
+            TMP_Text cost = null;
+            yield return h.Until(() => (cost = CostText(chest.gameObject)) && cost.font && cost.font.name == CostFontName,
+                () => $"the chest's cost in {CostFontName}, not {(cost && cost.font ? cost.font.name : "no cost shown")}",
+                PingTimeout);
+            h.Log($"chest cost \"{cost.text}\" in {cost.font.name}, {cost.fontSharedMaterial.name}");
+
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, false);
+            yield return h.Until(() => cost && cost.font.name.StartsWith(GameNames.GameFontPrefix),
+                () => $"the chest's cost back in the game's font with BarlowCosts off, not {(cost ? cost.font.name : "gone")}",
+                PingTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+            yield return h.Until(() => cost && cost.font.name == CostFontName,
+                () => $"the chest's cost in Barlow again, not {(cost ? cost.font.name : "gone")}", PingTimeout);
+
+            PurchaseInteraction pod = null;
+            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.LunarPod}", found => pod = found);
+            yield return h.StandBefore(pod.gameObject);
+            TMP_Text podCost = null;
+            yield return h.Until(() => (podCost = CostText(pod.gameObject)) && podCost.font && podCost.font.name == CostFontName &&
+                                       podCost.text.Contains(SpriteTag),
+                () => $"the Lunar Pod's cost in {CostFontName} with its coin, not " +
+                      $"{(podCost && podCost.font ? $"\"{podCost.text}\" in {podCost.font.name}" : "no cost shown")}",
+                PingTimeout);
+            h.Log($"Lunar Pod cost \"{podCost.text}\" in {podCost.font.name}");
+            yield return h.Screenshot("cost_barlow");
+        }
+
+        // The cost hologram over an object, once a player is near enough for its projector to show one.
+        private static TMP_Text CostText(GameObject target)
+        {
+            RoR2.Hologram.HologramProjector projector = target.GetComponent<RoR2.Hologram.HologramProjector>();
+            GameObject shown = projector ? projector.hologramContentInstance : null;
+            CostHologramContent content = shown ? shown.GetComponent<CostHologramContent>() : null;
+            return content ? content.targetTextMesh : null;
         }
 
         private static TMP_Text PingName()

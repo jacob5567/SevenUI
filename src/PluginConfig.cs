@@ -9,6 +9,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> BarlowFont;
         public readonly ConfigEntry<bool> MonospaceDamageNumbers;
         public readonly ConfigEntry<bool> BarlowPingNames;
+        public readonly ConfigEntry<bool> BarlowCosts;
         public readonly ConfigEntry<bool> FlatPanels;
         public readonly ConfigEntry<bool> TightMargins;
         public readonly ConfigEntry<bool> ScoreboardBesideRunInfo;
@@ -46,6 +47,9 @@ namespace SevenUI
             BarlowPingNames = config.Bind("Text", "BarlowPingNames", true,
                 "Draw the player's name and the distance over each ping in Barlow with a drop shadow, as in the chat, instead of the " +
                 "game's outlined font. Languages the game draws in Noto Sans keep it.");
+            BarlowCosts = config.Bind("Text", "BarlowCosts", true,
+                "Draw the cost floating over chests, shrines and other paid objects in Barlow Condensed Bold instead of " +
+                "the game's font. Its color, glow and shadow stay the game's.");
             FlatPanels = config.Bind("Panels", "FlatPanels", true,
                 "Draw the HUD flat: facing the screen squarely instead of leaning in, with flat translucent panels, flat " +
                 "bars and slots, and the health numbers as text. Off brings back the game's look.");

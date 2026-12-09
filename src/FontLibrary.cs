@@ -24,6 +24,7 @@ namespace SevenUI
         private static TMP_FontAsset semiBold;
         private static bool condensedBaked;
         private static TMP_FontAsset condensed;
+        private static TMP_FontAsset condensedBold;
         private static readonly Dictionary<(Material, TMP_FontAsset), Material> RetargetedMaterials =
             new Dictionary<(Material, TMP_FontAsset), Material>();
         private static readonly Dictionary<Material, Material> ShadowlessMaterials = new Dictionary<Material, Material>();
@@ -79,13 +80,20 @@ namespace SevenUI
             {
                 condensedBaked = true;
                 condensed = BakeEmbedded(CondensedResource, "Barlow Condensed SemiBold", template);
-                TMP_FontAsset bold = BakeEmbedded(CondensedBoldResource, "Barlow Condensed Bold", template);
-                if (condensed && bold)
+                condensedBold = BakeEmbedded(CondensedBoldResource, "Barlow Condensed Bold", template);
+                if (condensed && condensedBold)
                 {
-                    condensed.fontWeightTable[BoldWeightIndex].regularTypeface = bold;
+                    condensed.fontWeightTable[BoldWeightIndex].regularTypeface = condensedBold;
                 }
             }
             return condensed;
+        }
+
+        // Barlow Condensed Bold on its own (Condensed's bold), for the costs over paid objects, or null if baking failed.
+        public static TMP_FontAsset CondensedBold(Material template)
+        {
+            Condensed(template);
+            return condensedBold;
         }
 
         // A copy of a game text material (keeping its underlay or outline) that samples the given font's atlas.
