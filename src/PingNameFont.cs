@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace SevenUI
 {
-    // Draws the name over each ping, and its distance, in Barlow SemiBold with a soft shadow instead of the game's
+    // Draws the name over each ping, and its distance, in Barlow SemiBold with the chat's drop shadow instead of the game's
     // outlined font. They are world-space texts (PingIndicator.pingText and pingDistanceText) whose text and color the
     // game sets in RebuildPing and never their font, so each pooled ping's are swapped once, and put back when turned
     // off. Languages the game draws in Noto Sans keep it, as on the HUD. Static and shared by every HUD, like the pings.
@@ -49,8 +49,8 @@ namespace SevenUI
             originals[text] = (font, text.fontSharedMaterial);
             FontLibrary.AddFallback(barlow, font);
             text.font = barlow;
-            // Setting the font resets the material to the font's own. The game's outline goes, for a wide dark shadow.
-            text.fontSharedMaterial = FontLibrary.StrongShadow(FontLibrary.Plain(FontLibrary.Retarget(template, barlow)));
+            // Setting the font resets the material to the font's own. The game's outline goes, for the chat's drop shadow.
+            text.fontSharedMaterial = FontLibrary.DropShadow(FontLibrary.Plain(FontLibrary.Retarget(template, barlow)));
         }
 
         private static void RestoreAll()

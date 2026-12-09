@@ -150,7 +150,7 @@ namespace SevenUI.Tests
             yield return h.ExpectHudBarlow();
         }
 
-        // The name over a ping is drawn in Barlow SemiBold with a soft shadow (TMP's underlay) and no outline
+        // The name over a ping is drawn in Barlow SemiBold with the chat's drop shadow (TMP's underlay) and no outline
         // (PingNameFont), and goes back to the game's font and material with BarlowPingNames off.
         private static IEnumerator PingNameUsesBarlow(Harness h)
         {
@@ -170,7 +170,7 @@ namespace SevenUI.Tests
             Material material = name.fontSharedMaterial;
             if (!material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay))
             {
-                throw h.Fail($"the ping's name has no soft shadow ({material.name})");
+                throw h.Fail($"the ping's name has no drop shadow ({material.name})");
             }
             if (material.IsKeywordEnabled(ShaderUtilities.Keyword_Outline) ||
                 material.HasProperty(ShaderUtilities.ID_OutlineWidth) && material.GetFloat(ShaderUtilities.ID_OutlineWidth) > 0f)

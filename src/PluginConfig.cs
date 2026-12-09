@@ -43,7 +43,7 @@ namespace SevenUI
             MonospaceDamageNumbers = config.Bind("Text", "MonospaceDamageNumbers", true,
                 "Draw the floating damage numbers in JetBrains Mono, a monospace font, instead of the game's pixel digits.");
             BarlowPingNames = config.Bind("Text", "BarlowPingNames", true,
-                "Draw the player's name and the distance over each ping in Barlow with a soft shadow instead of the " +
+                "Draw the player's name and the distance over each ping in Barlow with a drop shadow, as in the chat, instead of the " +
                 "game's outlined font. Languages the game draws in Noto Sans keep it.");
             FlatPanels = config.Bind("Panels", "FlatPanels", true,
                 "Draw the HUD flat: facing the screen squarely instead of leaning in, with flat translucent panels, flat " +
