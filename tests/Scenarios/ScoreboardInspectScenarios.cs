@@ -51,6 +51,8 @@ namespace SevenUI.Tests
         private const float LineTolerance = 0.05f;
         private const float OpaqueAlpha = 0.99f;
         private const float SettleSeconds = 0.5f;
+        // A multishop's terminals stand within a few meters of each other.
+        private const float SameShopRadius = 8f;
         // The tooltip's tier strip (TooltipStyler) and the docked panel's (ScoreboardDetailPane).
         private const string TooltipStripPath = "TooltipOffset/Panel/TitleRect/SevenUITierStrip";
         private const string PaneStripName = "TierStrip";
@@ -484,6 +486,23 @@ namespace SevenUI.Tests
             if (terminalProvider != null)
             {
                 yield return h.Until(() => terminalProvider.CanBeInspected(), "the multishop terminal's item");
+            }
+            // One of a multishop's terminals hides its item, and the game shows its own question mark for it, which
+            // SevenUI rightly replaces with its own. Check a terminal of the same multishop that shows its item.
+            if (terminal && terminal.GetComponent<ShopTerminalBehavior>().pickupIndexIsHidden)
+            {
+                Vector3 at = terminal.transform.position;
+                ShopTerminalBehavior shown = Object.FindObjectsOfType<ShopTerminalBehavior>()
+                    .Where(t => !t.pickupIndexIsHidden && (t.transform.position - at).sqrMagnitude < SameShopRadius * SameShopRadius)
+                    .OrderBy(t => (t.transform.position - at).sqrMagnitude)
+                    .FirstOrDefault();
+                if (!shown) throw h.Skip("every terminal of the spawned multishop hides its item");
+                terminal = shown.gameObject;
+                terminalProvider = terminal.GetComponent<IInspectable>()?.GetInspectInfoProvider();
+                if (terminalProvider != null)
+                {
+                    yield return h.Until(() => terminalProvider.CanBeInspected(), "the shown multishop terminal's item");
+                }
             }
             InspectInfo terminalInfo = terminalProvider?.GetInfo();
             if (terminalInfo == null)

@@ -1,6 +1,6 @@
 {
   "name": "SevenUI",
-  "version_number": "1.12.0",
+  "version_number": "1.13.0",
   "website_url": "https://github.com/jacob5567/SevenUI",
   "description": "Restyles the HUD flat and translucent: Barlow text, flat bars, slots and panels, a new scoreboard, item tooltips and item pickers, icons for every kind of object, and monospace damage numbers. Works alongside LookingGlass. Client-side.",
   "dependencies": [

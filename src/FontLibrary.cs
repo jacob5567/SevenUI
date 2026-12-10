@@ -24,6 +24,7 @@ namespace SevenUI
         private static TMP_FontAsset semiBold;
         private static bool condensedBaked;
         private static TMP_FontAsset condensed;
+        private static TMP_FontAsset condensedBold;
         private static readonly Dictionary<(Material, TMP_FontAsset), Material> RetargetedMaterials =
             new Dictionary<(Material, TMP_FontAsset), Material>();
         private static readonly Dictionary<Material, Material> ShadowlessMaterials = new Dictionary<Material, Material>();
@@ -31,6 +32,8 @@ namespace SevenUI
         private static readonly Dictionary<Material, Material> ShadowedMaterials = new Dictionary<Material, Material>();
         // Materials from DropShadow, by source material.
         private static readonly Dictionary<Material, Material> DropShadowedMaterials = new Dictionary<Material, Material>();
+        // Materials from HardShadow, by source material.
+        private static readonly Dictionary<Material, Material> HardShadowedMaterials = new Dictionary<Material, Material>();
         // The soft shadow's spread and blur, in TMP's underlay units (fractions of the glyphs' distance field).
         private const float ShadowDilate = 0.5f;
         private const float ShadowSoftness = 0.6f;
@@ -41,6 +44,11 @@ namespace SevenUI
         private const float DropShadowDilate = 1f;
         private const float DropShadowSoftness = 0f;
         private static readonly Color DropShadowColor = new Color(0f, 0f, 0f, 0.95f);
+        // The costs' shadow as on the design canvas (Jacob's pick, 2026-12-09): an ungrown copy of the letters, black at
+        // 66%, about 2 pixels down and right of 30-pixel text. TMP scales the offset by the underlay's share of the
+        // atlas's gradient (about 6/7 of 7 pixels here, on a 64-point atlas), so 0.75 comes to about 4.5 atlas pixels.
+        private const float HardShadowOffset = 0.75f;
+        private static readonly Color HardShadowColor = new Color(0f, 0f, 0f, 0.66f);
 
         // Barlow Medium with Barlow SemiBold as its bold and Barlow Medium Italic as its italic, or null if baking
         // failed. The template material is a game font's, so the baked asset's own material uses the game's text shader.
@@ -79,13 +87,20 @@ namespace SevenUI
             {
                 condensedBaked = true;
                 condensed = BakeEmbedded(CondensedResource, "Barlow Condensed SemiBold", template);
-                TMP_FontAsset bold = BakeEmbedded(CondensedBoldResource, "Barlow Condensed Bold", template);
-                if (condensed && bold)
+                condensedBold = BakeEmbedded(CondensedBoldResource, "Barlow Condensed Bold", template);
+                if (condensed && condensedBold)
                 {
-                    condensed.fontWeightTable[BoldWeightIndex].regularTypeface = bold;
+                    condensed.fontWeightTable[BoldWeightIndex].regularTypeface = condensedBold;
                 }
             }
             return condensed;
+        }
+
+        // Barlow Condensed Bold on its own (Condensed's bold), for the costs over paid objects, or null if baking failed.
+        public static TMP_FontAsset CondensedBold(Material template)
+        {
+            Condensed(template);
+            return condensedBold;
         }
 
         // A copy of a game text material (keeping its underlay or outline) that samples the given font's atlas.
@@ -149,6 +164,14 @@ namespace SevenUI
         {
             return Shadowed(source, DropShadowedMaterials, " (drop shadow)", DropShadowColor, DropShadowOffsetX,
                 DropShadowOffsetY, DropShadowDilate, DropShadowSoftness);
+        }
+
+        // A copy of a text material drawn flat (Plain: no dilate, outline or glow) with a hard, ungrown shadow down and
+        // to the right: the costs floating over paid objects.
+        public static Material HardShadow(Material source)
+        {
+            return Shadowed(Plain(source), HardShadowedMaterials, " (hard shadow)", HardShadowColor, HardShadowOffset,
+                -HardShadowOffset, 0f, 0f);
         }
 
         private static Material Shadowed(Material source, Dictionary<Material, Material> cache, string suffix, Color color,

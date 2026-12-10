@@ -32,6 +32,8 @@ namespace SevenUI
         // Kept clear between the cards and the chat's messages, in the design canvas's pixels.
         private const float ChatGap = 8f * HudUnits.PerCanvasPixel;
         private const float SizeTolerance = 0.01f;
+        private const string DeadMarkIcon = "dead_mark";
+        private const string DroneUpgradeIcon = "drone_upgrade";
 
         private readonly HUD hud;
         private readonly Transform root;
@@ -111,7 +113,11 @@ namespace SevenUI
         public bool Compact { get; private set; }
         public int HiddenCount { get; private set; }
 
-        private readonly AllyDeadMarks deadMarks = new AllyDeadMarks();
+        // The dead ally's X and the drone upgrade's arrow: SevenUI's drawings in place of the game's badges.
+        private readonly AllyBadgeSprites deadMarks = new AllyBadgeSprites(DeadMarkIcon,
+            card => card.healthBar ? card.healthBar.deadImage : null);
+        private readonly AllyBadgeSprites droneUpgradeMarks = new AllyBadgeSprites(DroneUpgradeIcon,
+            card => card.droneItemIndicatorObj ? card.droneItemIndicatorObj.GetComponent<Image>() : null);
 
         public bool Enabled => SevenUIPlugin.Settings.FlatPanels.Value;
 
@@ -193,6 +199,7 @@ namespace SevenUI
                 hider.blocksRaycasts = true;
             }
             deadMarks.Restore();
+            droneUpgradeMarks.Restore();
             foreach (AllyCardController card in cards)
             {
                 PutBackPortrait(card);
@@ -219,6 +226,7 @@ namespace SevenUI
             cards.RemoveAll(card => !card);
             ForgetGoneCards();
             deadMarks.Update(cards, SevenUIPlugin.Settings.DeadAllyMark.Value);
+            droneUpgradeMarks.Update(cards, SevenUIPlugin.Settings.DroneUpgradeMark.Value);
             if (!container || cards.Count == 0)
             {
                 foreach (Section section in pool)
@@ -817,7 +825,7 @@ namespace SevenUI
             }
             output.AppendLine($"  ally cards: {cards.Count} in {kinds.Count} kinds, {shared.Count} shared, " +
                               $"{(Compact ? "single allies compact" : "full size")}, allies under the more row: {HiddenCount}, " +
-                              $"dead marks swapped: {deadMarks.Count}, room above the chat: {(container ? Room().ToString("0.#") : "none")}, container stretched {stretch:0.#}");
+                              $"dead marks swapped: {deadMarks.Count}, drone upgrade marks swapped: {droneUpgradeMarks.Count}, room above the chat: {(container ? Room().ToString("0.#") : "none")}, container stretched {stretch:0.#}");
             output.AppendLine($"  ally sections: {active.Count} (players, then the viewer's own allies), folded:{(folded.Length > 0 ? folded.ToString() : " none")}");
         }
     }

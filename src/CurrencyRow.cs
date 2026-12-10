@@ -24,6 +24,10 @@ namespace SevenUI
         // The flat lunar coin, 16px across, as tall as the dollar sign's figures.
         public const string LunarCoinName = "SevenUILunarCoin";
         private const float CoinSize = 16f;
+        // The coin's size and the gap after it, in shares of the amount's font size, for a coin drawn inside text
+        // (CoinSpriteAsset) to match this one.
+        public const float CoinShareOfFont = CoinSize / AmountFontSize;
+        public const float CoinGapShareOfFont = SignGap / AmountFontSize;
 
         private sealed class Currency
         {

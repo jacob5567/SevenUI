@@ -132,7 +132,9 @@ namespace SevenUI.Tests
         public static IEnumerator Grab(Harness h, GenericSkill repossess, DrifterBagController bag, GameObject target, Vector3 aim,
             string expected, Action<string> problem)
         {
-            yield return h.StandBefore(target.transform.root.gameObject, StandOff);
+            // Repossess finds its target with its own search by angle (AimRepossess's RepossessBullseyeSearch), not the
+            // interaction pick, so a clear view is enough. Waiting for the pick as well sometimes found no spot at all.
+            yield return h.StandInView(target.transform.root.gameObject, StandOff);
             yield return h.AimAt(aim);
             float end = Time.realtimeSinceStartup + ReadyTimeout;
             while (!(repossess.CanExecute() && !bag.bagFull) && Time.realtimeSinceStartup < end)

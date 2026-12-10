@@ -3,6 +3,7 @@ using System.Text;
 using RoR2;
 using RoR2.UI;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace SevenUI
 {
@@ -47,6 +48,15 @@ namespace SevenUI
         private static readonly Dictionary<PositionIndicator, bool> radarMarkers = new Dictionary<PositionIndicator, bool>();
         private static readonly List<SpriteRenderer> dead = new List<SpriteRenderer>();
         private static readonly List<PositionIndicator> deadIndicators = new List<PositionIndicator>();
+        // The game's ping prefab, which PingerController instantiates for each ping (through LegacyResourcesAPI's
+        // "Prefabs/PingIndicator", this asset): its object icon's material and scale. Another mod can change both on a
+        // ping's sprite renderer (ColoredPingChat gives a printer's or shop terminal's ping the item's icon with its own
+        // shader, which drew SevenUI's icon yellow, and a smaller scale), so a ping showing SevenUI's icon gets the
+        // game's back.
+        private const string PingPrefabKey = "RoR2/Base/Common/PingIndicator.prefab";
+        private static Material pingIconMaterial;
+        private static Vector3 pingIconScale;
+        private static bool pingPrefabRead;
         private static int lastFrame = -1;
         private static bool lastGameKinds;
         private static bool lastMovePin;
@@ -79,7 +89,12 @@ namespace SevenUI
                 if (ping.pingType != PingIndicator.PingType.Interactable || !ping.pingTarget) continue;
                 GameObject[] objects = ping.interactablePingGameObjects;
                 if (objects == null || objects.Length == 0 || !objects[0]) continue;
-                Show(objects[0].GetComponent<SpriteRenderer>(), ping.pingTarget);
+                SpriteRenderer icon = objects[0].GetComponent<SpriteRenderer>();
+                Show(icon, ping.pingTarget);
+                if (icon && swaps.TryGetValue(icon, out Swap swap) && swap.Icon && icon.sprite == swap.Icon)
+                {
+                    MatchGamePing(icon);
+                }
             }
             foreach (PositionIndicator indicator in PositionIndicator.instancesList)
             {
@@ -90,6 +105,36 @@ namespace SevenUI
             }
             ShowTeleporterMarker();
             Prune();
+        }
+
+        // Gives a ping's object icon the game's own material and scale, if another mod changed them.
+        private static void MatchGamePing(SpriteRenderer renderer)
+        {
+            if (!pingPrefabRead)
+            {
+                pingPrefabRead = true;
+                GameObject loaded = Addressables.LoadAssetAsync<GameObject>(PingPrefabKey).WaitForCompletion();
+                PingIndicator prefab = loaded ? loaded.GetComponent<PingIndicator>() : null;
+                GameObject[] objects = prefab ? prefab.interactablePingGameObjects : null;
+                SpriteRenderer template = objects != null && objects.Length > 0 && objects[0]
+                    ? objects[0].GetComponent<SpriteRenderer>() : null;
+                if (template)
+                {
+                    pingIconMaterial = template.sharedMaterial;
+                    pingIconScale = template.transform.localScale;
+                }
+                else
+                {
+                    SevenUIPlugin.Log.LogWarning("The game's ping prefab has no object icon; other mods' changes to it stay");
+                }
+            }
+            if (!pingIconMaterial) return;
+            if (renderer.sharedMaterial != pingIconMaterial && renderer.sharedMaterial &&
+                renderer.sharedMaterial.shader != pingIconMaterial.shader)
+            {
+                renderer.sharedMaterial = pingIconMaterial;
+            }
+            if (renderer.transform.localScale != pingIconScale) renderer.transform.localScale = pingIconScale;
         }
 
         // The game turns its marker on for a ground ping (RebuildPing); a pooled ping keeps the pin it was given.
@@ -148,13 +193,17 @@ namespace SevenUI
             // The teleporter's marker and the ground ping's pin keep their own sprite's size (and the pin its place);
             // every other icon is the same size.
             bool pin = key == MovePinIcon;
-            bool ownSize = (key == TeleporterMarkerIcon || pin) && original;
+            bool keepTint = key == TeleporterMarkerIcon || pin;
+            bool ownSize = keepTint && original;
             float width = ownSize ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
             Vector2 pivot = pin ? ObjectIcons.PivotOf(original) : new Vector2(0.5f, 0.5f);
             swap = new Swap
             {
-                Target = target, Original = original, Icon = ObjectIcons.IconSprite(key, width, pivot),
-                OriginalColor = renderer.color, KeepTint = key == TeleporterMarkerIcon || pin,
+                // Every icon has a hard drop shadow so its thin lines hold up on a bright sky. The game's tint on the
+                // teleporter's marker and the pin multiplies the shadow's black, so it stays black under their color.
+                Target = target, Original = original,
+                Icon = ObjectIcons.IconSprite(ObjectIcons.Shadowed(key), width, pivot),
+                OriginalColor = renderer.color, KeepTint = keepTint,
             };
             swaps[renderer] = swap;
             if (SevenUIPlugin.Settings.DebugLogging.Value)
@@ -167,7 +216,7 @@ namespace SevenUI
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
             // The pin, all one color, keeps the ping's tint like the game's own marker.
             if (!swap.KeepTint) renderer.color = Color.white;
-            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width));
+            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(ObjectIcons.Shadowed(TeleporterDotIcon), width));
         }
 
         // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.

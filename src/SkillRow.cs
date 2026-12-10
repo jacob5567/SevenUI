@@ -24,6 +24,9 @@ namespace SevenUI
         public const string DroneOverlayName = "DroneTechDronesOverlay";
         public const string DroneSlotName = "DroneSlot";
         private const float FitTolerance = 0.01f;
+        // With OperatorQueue on, Operator's display is drawn this much larger than the game draws it, so its drones read
+        // at a glance; off, it is the game's size.
+        public const float DroneDisplayGrowth = 1.25f;
         public const float SlotSize = 68f;
         public const float Gap = 8f;
         private const float KeyGap = 5f;
@@ -44,6 +47,8 @@ namespace SevenUI
         private bool applied;
         // The survivors' own displays already fitted, which are put back with the row.
         private readonly HashSet<RectTransform> followed = new HashSet<RectTransform>();
+        // The growth over the game's size each of Operator's displays was fitted at, to refit it when OperatorQueue changes.
+        private readonly Dictionary<RectTransform, float> droneGrowth = new Dictionary<RectTransform, float>();
         private readonly List<BaggedCardController> bagCards = new List<BaggedCardController>();
 
         private SkillRow(RectTransform scaler, float unit)
@@ -99,6 +104,7 @@ namespace SevenUI
             float rowLeft = InScaler((RectTransform)row[0].transform).xMin;
             Rect before = Rect.MinMaxRect(rowLeft, lastBox.yMin, lastBox.xMax, lastBox.yMax);
             followed.Clear();
+            droneGrowth.Clear();
             float slot = SlotSize / unit;
             float pitch = (SlotSize + Gap) / unit;
             for (int i = 0; i < row.Length; i++)
@@ -144,7 +150,7 @@ namespace SevenUI
         // the body, after the row is applied, under the utility area, so FollowRow has grown it with the slots
         // already, in the game's proportion to a skill slot, so a fit to the slots would change nothing. But the slots
         // are larger than the game's, which makes the display larger on screen than the game's own. It is therefore
-        // shrunk back by the row's growth, to the size the game draws it at, and keeps its bottom right corner where
+        // scaled to the size the game draws it at, DroneDisplayGrowth times that with OperatorQueue on, and keeps its bottom right corner where
         // FollowRow put it over the row, less the drift FollowRow leaves in x (AreaDrift). Its queues ("Secondary Queue" and "Util Queue") are in
         // it, so they follow. Run on each apply; each instance is fitted once, once its slots have a size.
         public void FollowDisplays(HUD hud, StyleRecorder recorder)
@@ -162,13 +168,23 @@ namespace SevenUI
         {
             foreach (RectTransform display in area.GetComponentsInChildren<RectTransform>(true))
             {
-                if (!display.name.StartsWith(DroneOverlayName) || followed.Contains(display)) continue;
+                if (!display.name.StartsWith(DroneOverlayName)) continue;
+                float growth = SevenUIPlugin.Settings.OperatorQueue.Value ? DroneDisplayGrowth : 1f;
+                bool fitted = droneGrowth.TryGetValue(display, out float fittedGrowth);
+                if (fitted && Mathf.Approximately(fittedGrowth, growth)) continue;
                 List<RectTransform> slots = display.GetComponentsInChildren<RectTransform>(true)
                     .Where(slot => slot.name.StartsWith(DroneSlotName) && slot.rect.width > 0f && slot.rect.height > 0f)
                     .ToList();
                 if (slots.Count == 0) continue;
+                droneGrowth[display] = growth;
+                if (fitted)
+                {
+                    // Already fitted, with its restore recorded: only the growth changes.
+                    ScaleAboutCorner(display, slots, growth / fittedGrowth);
+                    continue;
+                }
                 followed.Add(display);
-                FitAboutCorner(display, slots, rowBefore.height / rowAfter.height, AreaDrift(), recorder);
+                FitAboutCorner(display, slots, rowBefore.height / rowAfter.height * growth, AreaDrift(), recorder);
             }
         }
 
@@ -216,8 +232,7 @@ namespace SevenUI
         private void FitAboutCorner(RectTransform display, List<RectTransform> slots, float factor, float drift,
             StyleRecorder recorder)
         {
-            bool scales = Mathf.Abs(factor - 1f) >= FitTolerance;
-            if (!scales && Mathf.Abs(drift) < FitTolerance / unit) return;
+            // Recorded even when nothing moves now, as Operator's display may be rescaled later (ScaleAboutCorner).
             Vector3 scale = display.localScale;
             Vector2 position = display.anchoredPosition;
             recorder.OnRestore(() =>
@@ -226,15 +241,22 @@ namespace SevenUI
                 display.localScale = scale;
                 display.anchoredPosition = position;
             });
-            Vector2 shift = new Vector2(-drift, 0f);
-            if (scales)
+            ScaleAboutCorner(display, slots, factor);
+            if (Mathf.Abs(drift) >= FitTolerance / unit)
             {
-                Rect before = InScaler(slots);
-                display.localScale = new Vector3(scale.x * factor, scale.y * factor, scale.z);
-                Rect after = InScaler(slots);
-                shift += new Vector2(before.xMax - after.xMax, before.yMin - after.yMin);
+                display.position += scaler.TransformVector(new Vector2(-drift, 0f));
             }
-            display.position += scaler.TransformVector(shift);
+        }
+
+        // Scales a display by a factor, keeping the bottom right corner of the box its slots fill where it was.
+        private void ScaleAboutCorner(RectTransform display, List<RectTransform> slots, float factor)
+        {
+            if (Mathf.Abs(factor - 1f) < FitTolerance) return;
+            Rect before = InScaler(slots);
+            Vector3 scale = display.localScale;
+            display.localScale = new Vector3(scale.x * factor, scale.y * factor, scale.z);
+            Rect after = InScaler(slots);
+            display.position += scaler.TransformVector(new Vector2(before.xMax - after.xMax, before.yMin - after.yMin));
         }
 
         private Rect InScaler(List<RectTransform> rects)

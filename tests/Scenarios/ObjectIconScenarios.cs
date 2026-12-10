@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using ModTestRunner;
 using RoR2;
 using RoR2.UI;
@@ -13,7 +14,7 @@ namespace SevenUI.Tests
     // SevenUI's object icons (ObjectIcons): on Drifter's bag card (BagIconsStyler), on a ping and on a Radar Scanner marker
     // (PingIcons), each shown for the object's kind, and the game's icon back with its setting off. Also the markers
     // drawn in the same style: the ground ping's pin (PingIcons), the screen-edge arrows (EdgeArrows) and the dead ally
-    // mark (AllyDeadMarks).
+    // mark and the drone upgrade arrow (AllyBadgeSprites).
     internal static class ObjectIconScenarios
     {
         private const string IconPrefix = "SevenUI_";
@@ -32,6 +33,13 @@ namespace SevenUI.Tests
         private const string PinIcon = "ping_pin";
         private const string ArrowIcon = "edge_arrow";
         private const string DeadIcon = "dead_mark";
+        private const string DroneUpgradeIcon = "drone_upgrade";
+        // A combat, a healing and a utility drone (Gunner, Healing and Transport Drones), for Operator's queue.
+        private static readonly string[] OperatorQueueMasters = { "Drone1Master", "Drone2Master", "HaulerDroneMaster" };
+        private const float OperatorQueueTimeout = 5f;
+        private const float OperatorAlignPixels = 1f;
+        private static readonly Vector3[] OperatorCorners = new Vector3[4];
+        private static readonly Vector2[] OperatorScreenCorners = new Vector2[4];
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
         // The game destroys a dead drone's master a second after its death; well past that.
@@ -63,6 +71,11 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
+            yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
+            yield return new Scenario(1, "object_icons_item_kinds", Stages.TitanicPlains, ItemKinds);
+            yield return new Scenario(1, "object_icons_printer_ping", Stages.TitanicPlains, PrinterPing);
+            yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
+            yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -94,8 +107,14 @@ namespace SevenUI.Tests
             ("MoonBatteryMass", "pillar"),
             ("SurvivorPodBatteryPanel", "pod"),
             ("TripleDroneShop", "droneshop"),
+            ("TripleDroneShopTerminal(Clone)", "drone"),
             ("FrogInteractable", "frog"),
             ("NewtStatue (1)", "newt"),
+            ("GLPressurePlate 3", "plate"),
+            ("Access Codes Node 1", "node"),
+            ("NewtStatueWaterfall", "newt"),
+            ("NewtStatueCaveWall", "newt"),
+            ("NewtStatueShipParts", "newt"),
             ("PortalShop(Clone)", "portal"),
             ("PortalArena", "portal"),
             ("DeepVoidPortal", "portal"),
@@ -124,6 +143,12 @@ namespace SevenUI.Tests
             ("WakeStop", null),
             ("Scrapper", "scrapper"),
             ("HallowedGroupPotentialPickup", "hallowpot"),
+            // The printers, by the tier each takes; a modded "Duplicator..." gets the plain printer.
+            ("Duplicator(Clone)", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.Text)),
+            ("DuplicatorLarge", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountUncommon)),
+            ("DuplicatorMilitary", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountLegendary)),
+            ("DuplicatorWild", ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.CountBoss)),
+            ("DuplicatorModded", ObjectIcons.PrinterIcon),
         };
 
         private static IEnumerator CopyNames(Harness h)
@@ -265,6 +290,9 @@ namespace SevenUI.Tests
                 () => $"a ping of {terminal.name} {h.Diagnosis()}", IconTimeout);
             yield return h.Until(() => renderer.sprite.name == IconPrefix + TerminalIcon,
                 () => $"the {TerminalIcon} icon on the ping of {terminal.name}, not {renderer.sprite.name}", IconTimeout);
+            yield return null;
+            string look = GamePingLook(renderer);
+            if (look != null) throw h.Fail($"the ping of {terminal.name}: {look}");
             pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
 
             string problem = null;
@@ -278,8 +306,9 @@ namespace SevenUI.Tests
             yield return DrifterBag.Empty(h, repossess, bag);
         }
 
-        // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite. A
-        // barrel's icon is the same size as the chest's, though the game's barrel sprite is a third of that.
+        // A ping of a chest shows the chest icon, with its drop shadow, at the game's sprite's size; with PingIcons off,
+        // the game's sprite. A barrel's icon is the same size as the chest's, though the game's barrel sprite is a third
+        // of that.
         private static IEnumerator Ping(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -308,6 +337,8 @@ namespace SevenUI.Tests
             yield return h.Until(() => renderer.sprite.name == IconPrefix + "chest",
                 () => $"the chest icon on the ping, not {renderer.sprite.name}", IconTimeout);
             Sprite icon = renderer.sprite;
+            if (!ObjectIcons.HasShadow(icon.texture)) throw h.Fail($"the ping's icon ({icon.texture.name}) has no drop shadow");
+            yield return h.Screenshot("ping_shadow");
 
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
@@ -348,7 +379,8 @@ namespace SevenUI.Tests
             h.Log($"barrel and chest icons both {icon.rect.width / icon.pixelsPerUnit:0.###} wide in the world");
         }
 
-        // A Radar Scanner marker on a Shrine of Chance shows its icon (the reveal the scanner's pulse makes, on one object).
+        // A Radar Scanner marker on a Shrine of Chance shows its icon, with its drop shadow (the reveal the scanner's pulse
+        // makes, on one object).
         private static IEnumerator Radar(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -374,6 +406,10 @@ namespace SevenUI.Tests
                 () => $"the Shrine of Chance icon on the radar marker, not {renderer.sprite.name}", IconTimeout);
             // The marker's prefab tints its sprite yellow; the icon carries its own color.
             if (renderer.color != Color.white) throw h.Fail($"the radar marker's icon is tinted {renderer.color}");
+            if (!ObjectIcons.HasShadow(renderer.sprite.texture))
+            {
+                throw h.Fail($"the radar marker's icon ({renderer.sprite.texture.name}) has no drop shadow");
+            }
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the radar marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
@@ -434,7 +470,8 @@ namespace SevenUI.Tests
         }
 
         // The teleporter's marker, shown once the teleporter is found (made active here as discovery does), shows the
-        // teleporter all in white, still tinted by the game by its charge state; the game's icon with PingIcons off.
+        // teleporter all in white, still tinted by the game by its charge state, with a drop shadow under it and its dot;
+        // the game's icon with PingIcons off.
         private static IEnumerator Teleporter(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -470,6 +507,11 @@ namespace SevenUI.Tests
                 throw h.Fail($"the red dot over the teleporter marker, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
             }
             if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot is tinted {dot.color}");
+            if (!ObjectIcons.HasShadow(renderer.sprite.texture) || !ObjectIcons.HasShadow(dot.sprite.texture))
+            {
+                throw h.Fail($"the teleporter marker ({renderer.sprite.texture.name}) or its dot ({dot.sprite.texture.name}) " +
+                             "has no drop shadow");
+            }
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
@@ -611,8 +653,8 @@ namespace SevenUI.Tests
             return null;
         }
 
-        // A ping of the ground shows the pin at the game's marker's size and place, in the marker's own color. With
-        // GroundPingPin off, the game's running figure in its color.
+        // A ping of the ground shows the pin, with its drop shadow, at the game's marker's size and place, in the
+        // marker's own color. With GroundPingPin off, the game's running figure in its color.
         private static IEnumerator GroundPing(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -633,6 +675,7 @@ namespace SevenUI.Tests
                       h.Diagnosis(), IconTimeout);
             Sprite pin = renderer.sprite;
             Color pinColor = renderer.color;
+            if (!ObjectIcons.HasShadow(pin.texture)) throw h.Fail($"the pin ({pin.texture.name}) has no drop shadow");
 
             h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
@@ -733,6 +776,240 @@ namespace SevenUI.Tests
                                        dead.sprite.name == IconPrefix + DeadIcon,
                 () => $"SevenUI's dead mark shown on the dead drone's card {h.Diagnosis()}", DeathTimeout);
             yield return h.Screenshot("dead_mark");
+        }
+
+        // A drone given an item shows the game's upgrade badge on its card (CharacterBody.CheckDroneHasItems sets
+        // BodyFlags.DroneHasItems, as the Drone Upgrade Station's items do); SevenUI's arrow is drawn in its place,
+        // untinted and keeping its shape, and the game's comes back with DroneUpgradeMark off.
+        private static IEnumerator DroneUpgrade(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, true);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            yield return Allies.SummonDrones(h, Allies.GunnerDroneMaster, 1, drones);
+            CharacterMaster drone = drones[0];
+            ItemIndex item = ItemCatalog.FindItemIndex(GameNames.Syringe);
+            if (item == ItemIndex.None) throw h.Fail($"no item named {GameNames.Syringe}");
+            drone.inventory.GiveItemPermanent(item);
+            Image badge = null;
+            yield return h.Until(() => (badge = DroneUpgradeImage(h, drone)) && badge.gameObject.activeInHierarchy &&
+                                       badge.sprite && badge.sprite.name == IconPrefix + DroneUpgradeIcon,
+                () => $"SevenUI's upgrade arrow on the drone's card, not " +
+                      $"{(badge && badge.sprite ? badge.sprite.name : "nothing")} (shown: {badge && badge.gameObject.activeInHierarchy}) " +
+                      h.Diagnosis(), IconTimeout);
+            if (badge.color != Color.white) throw h.Fail($"the upgrade arrow is tinted {badge.color}");
+            if (!badge.preserveAspect) throw h.Fail("the upgrade arrow is stretched to the game's badge's shape");
+
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, false);
+            yield return h.Until(() => !badge.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's upgrade badge with DroneUpgradeMark off, not {badge.sprite.name}", IconTimeout);
+            h.Log($"upgrade badge: the game's {badge.sprite.name}");
+            h.SetConfig(SevenUIPlugin.Settings.DroneUpgradeMark, true);
+            yield return h.Until(() => badge.sprite.name == IconPrefix + DroneUpgradeIcon,
+                () => $"SevenUI's upgrade arrow with DroneUpgradeMark back on, not {badge.sprite.name}", IconTimeout);
+            yield return h.Screenshot("drone_upgrade");
+        }
+
+        // As Operator (DroneTech in code) with a Gunner, a Healing and a Transport Drone of its own: each slot of the
+        // queue over the utility skill shows SevenUI's icon for its drone's kind (from the drone's DroneDef), in the
+        // kind's color or grey while the drone isn't ready, on a rounded cell and without the game's outline; with
+        // OperatorQueue off each slot is the game's again (its icon and color, its outline, its cell), and on again
+        // SevenUI's. Which drone a slot is for is read from the portrait the game put in it. Skipped without the
+        // expansion. A drone that isn't ready is checked only if the game happens to show one.
+        private static IEnumerator OperatorQueue(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, true);
+            yield return h.TurnInto(GameNames.DroneTech);
+            yield return Allies.SetAsideOwn(h);
+            List<CharacterMaster> drones = new List<CharacterMaster>();
+            foreach (string master in OperatorQueueMasters)
+            {
+                yield return Allies.SummonDrones(h, master, 1, drones);
+            }
+            CharacterBody body = Harness.LocalBody;
+            DroneTechController controller = body.GetComponent<DroneTechController>();
+            DroneTechSurvivorUIController ui = body.GetComponent<DroneTechSurvivorUIController>();
+            if (!controller || !ui) throw h.Fail("Operator has no drone controller or queue display");
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, true) == null,
+                () => OperatorQueueProblem(controller, ui, true) + " " + h.Diagnosis(), OperatorQueueTimeout);
+            LogOperatorCell(h, ui);
+            yield return h.Screenshot("operator_queue");
+
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, false);
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, false) == null,
+                () => "with OperatorQueue off, " + OperatorQueueProblem(controller, ui, false), OperatorQueueTimeout);
+            yield return h.Screenshot("operator_queue_game");
+            h.SetConfig(SevenUIPlugin.Settings.OperatorQueue, true);
+            yield return h.Until(() => OperatorQueueProblem(controller, ui, true) == null,
+                () => "with OperatorQueue back on, " + OperatorQueueProblem(controller, ui, true), OperatorQueueTimeout);
+        }
+
+        // What is wrong with the queue's slots for the look expected, or null when all three show a drone as expected.
+        private static string OperatorQueueProblem(DroneTechController controller, DroneTechSurvivorUIController ui, bool sevenUI)
+        {
+            float? firstRight = null;
+            List<Vector2> spans = new List<Vector2>();
+            ChildLocator overlay = ui.overlayInstanceChildLocator;
+            if (!overlay) return "no queue display";
+            Transform queueTransform = overlay.FindChild("Secondary Queue");
+            ChildLocator queue = queueTransform ? queueTransform.GetComponent<ChildLocator>() : null;
+            if (!queue) return "no Secondary Queue in the display";
+            for (int i = 0; i < OperatorQueueMasters.Length; i++)
+            {
+                Transform slotTransform = queue.FindChild("Drone " + (i + 1));
+                ChildLocator slot = slotTransform ? slotTransform.GetComponent<ChildLocator>() : null;
+                RawImage type = Part<RawImage>(slot, "Type");
+                RawImage portrait = Part<RawImage>(slot, "Icon");
+                RawImage outline = Part<RawImage>(slot, "Outline");
+                // The visible cell is the image masking the icon; the locator's "Content" is the slot's clear click target.
+                Image content = type && type.transform.parent ? type.transform.parent.GetComponent<Image>() : null;
+                if (!type || !portrait || !content) return $"slot {i + 1} is missing its parts";
+                if (!portrait.gameObject.activeSelf || !portrait.texture) return $"slot {i + 1} shows no drone";
+                DroneInfo drone = controller.AllDrones.Find(info => info.characterBody && info.characterBody.portraitIcon == portrait.texture);
+                if (drone == null) return $"slot {i + 1} shows {portrait.texture.name}, the portrait of none of the player's drones";
+                bool ready = controller.DroneQueue.Contains(drone);
+                string name = $"slot {i + 1} ({drone.characterBody.name}, {drone.type}, {(ready ? "ready" : "not ready")})";
+                if (sevenUI)
+                {
+                    string icon = IconPrefix + (drone.type == DroneType.Combat ? "operator_combat"
+                        : drone.type == DroneType.Healing ? "operator_healing" : "operator_utility");
+                    Color color = !ready ? Palette.HeaderSubtle
+                        : drone.type == DroneType.Combat ? Palette.CountLegendary
+                        : drone.type == DroneType.Healing ? Palette.Health : Palette.CountVoid;
+                    if (!type.gameObject.activeSelf || !type.texture || type.texture.name != icon)
+                    {
+                        return $"{name} shows {(type.texture ? type.texture.name : "no icon")} (shown: {type.gameObject.activeSelf}), not {icon}";
+                    }
+                    if (!Close(type.color, color)) return $"{name}'s icon is {type.color}, not {color}";
+                    if (content.sprite != FlatSprite.Rounded) return $"{name}'s cell is {(content.sprite ? content.sprite.name : "no sprite")}, not rounded";
+                    if (outline && outline.color.a > 0f) return $"{name} still has the game's outline, {outline.color}";
+                    // The cells end at one right edge on screen, within a pixel: the HUD's camera sees the cluster at a
+                    // slant, so edges level in the canvas can be pixels apart on screen.
+                    float right = ScreenRight(content);
+                    spans.Add(new Vector2(OperatorScreenCorners[0].y, OperatorScreenCorners[1].y));
+                    if (firstRight == null)
+                    {
+                        firstRight = right;
+                    }
+                    else if (Mathf.Abs(right - firstRight.Value) > OperatorAlignPixels)
+                    {
+                        return $"{name}'s right edge is at screen x {right:F1}, not slot 1's {firstRight.Value:F1}";
+                    }
+                    string marker = MarkerProblem(slotTransform, content, i == 0);
+                    if (marker != null) return $"{name} {marker}";
+                    continue;
+                }
+                if (content.sprite == FlatSprite.Rounded) return $"{name}'s cell is still SevenUI's rounded one";
+                Transform leftMarker = slotTransform.Find(SevenUI.OperatorQueue.MarkerName);
+                if (leftMarker && leftMarker.gameObject.activeInHierarchy) return $"{name} still shows SevenUI's marker";
+                if (!ready)
+                {
+                    if (type.gameObject.activeSelf) return $"{name} shows an icon, which the game hides for a drone not ready";
+                    if (outline && !Close(outline.color, ui.UnReadyColor)) return $"{name}'s outline is {outline.color}, not {ui.UnReadyColor}";
+                    continue;
+                }
+                Texture gameIcon = drone.type == DroneType.Combat ? ui.DamageIcon : drone.type == DroneType.Healing ? ui.HealingIcon : ui.UtilityIcon;
+                Color gameColor = drone.type == DroneType.Combat ? ui.DamageColor : drone.type == DroneType.Healing ? ui.HealingColor : ui.UtilityColor;
+                if (type.texture != gameIcon) return $"{name} shows {(type.texture ? type.texture.name : "no icon")}, not the game's {gameIcon.name}";
+                if (!Close(type.color, gameColor)) return $"{name}'s icon is {type.color}, not the game's {gameColor}";
+                if (outline && !Close(outline.color, gameColor)) return $"{name}'s outline is {outline.color}, not the game's {gameColor}";
+            }
+            // The cells stack upward from slot 1 with one gap between each pair, within a pixel on screen.
+            for (int i = 2; i < spans.Count; i++)
+            {
+                float lower = spans[i - 1].x - spans[i - 2].y;
+                float upper = spans[i].x - spans[i - 1].y;
+                if (lower <= 0f || Mathf.Abs(upper - lower) > OperatorAlignPixels)
+                {
+                    return $"the gap over slot {i} is {upper:F1} pixels and over slot {i - 1} {lower:F1}, not one gap";
+                }
+            }
+            return null;
+        }
+
+        // The selected drone's marker (the first slot only, where the game draws its pointer): an accent bar, shown,
+        // left of the cell on screen and centered on it within a pixel, with the game's pointer hidden. Null when so.
+        private static string MarkerProblem(Transform slot, Image cell, bool selected)
+        {
+            Transform found = slot.Find(SevenUI.OperatorQueue.MarkerName);
+            Image marker = found ? found.GetComponent<Image>() : null;
+            if (!selected) return marker && marker.gameObject.activeInHierarchy ? "shows the selected drone's marker" : null;
+            if (!marker || !marker.gameObject.activeInHierarchy) return "shows no marker for the selected drone";
+            if (!Close(marker.color, Palette.Accent)) return $"has its marker in {marker.color}, not the accent";
+            Transform pointer = slot.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == "Pointer");
+            Image pointerImage = pointer ? pointer.GetComponent<Image>() : null;
+            if (pointerImage && pointerImage.color.a > 0f) return $"still shows the game's pointer, {pointerImage.color}";
+            ScreenRight(cell);
+            float cellLeft = (OperatorScreenCorners[0].x + OperatorScreenCorners[1].x) / 2f;
+            float cellMiddle = (OperatorScreenCorners[0].y + OperatorScreenCorners[1].y) / 2f;
+            float markerRight = ScreenRight(marker);
+            float markerMiddle = (OperatorScreenCorners[0].y + OperatorScreenCorners[1].y) / 2f;
+            if (markerRight >= cellLeft) return $"has its marker reaching x {markerRight:F1}, not left of the cell at {cellLeft:F1}";
+            if (Mathf.Abs(markerMiddle - cellMiddle) > OperatorAlignPixels)
+            {
+                return $"has its marker's middle at y {markerMiddle:F1}, not the cell's {cellMiddle:F1}";
+            }
+            return null;
+        }
+
+        private static float ScreenRight(Graphic graphic)
+        {
+            Canvas canvas = graphic.canvas;
+            Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            graphic.rectTransform.GetWorldCorners(OperatorCorners);
+            for (int i = 0; i < 4; i++)
+            {
+                OperatorScreenCorners[i] = RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[i]);
+            }
+            return (OperatorScreenCorners[2].x + OperatorScreenCorners[3].x) / 2f;
+        }
+
+        // Each slot's parts as drawn (paths, rects, scales, colors), for a look that only shows on screen.
+        private static void LogOperatorCell(Harness h, DroneTechSurvivorUIController ui)
+        {
+            ChildLocator queue = ui.overlayInstanceChildLocator.FindChild("Secondary Queue").GetComponent<ChildLocator>();
+            for (int i = 1; i <= 3; i++)
+            {
+                Transform slot = queue.FindChild("Drone " + i);
+                h.Log($"operator slot {i}: {slot.name} rect {((RectTransform)slot).rect.size} scale {slot.localScale}");
+                foreach (Graphic graphic in slot.GetComponentsInChildren<Graphic>(true))
+                {
+                    RectTransform rect = graphic.rectTransform;
+                    h.Log($"  {Path(rect, slot)} {graphic.GetType().Name} active {graphic.gameObject.activeInHierarchy} rect {rect.rect.size} " +
+                          $"at {rect.anchoredPosition} scale {rect.localScale} color {graphic.color} mask {graphic.GetComponent<Mask>() != null}");
+                }
+            }
+        }
+
+        private static string Path(Transform part, Transform root)
+        {
+            string path = part.name;
+            for (Transform at = part.parent; at && at != root; at = at.parent) path = at.name + "/" + path;
+            return path;
+        }
+
+        private static T Part<T>(ChildLocator parts, string entry) where T : Component
+        {
+            Transform part = parts ? parts.FindChild(entry) : null;
+            return part ? part.GetComponent<T>() : null;
+        }
+
+        private static bool Close(Color a, Color b) =>
+            Mathf.Abs(a.r - b.r) < TintTolerance && Mathf.Abs(a.g - b.g) < TintTolerance &&
+            Mathf.Abs(a.b - b.b) < TintTolerance && Mathf.Abs(a.a - b.a) < TintTolerance;
+
+        private static Image DroneUpgradeImage(Harness h, CharacterMaster master)
+        {
+            foreach (AllyCardController card in AllyCardChecks.Cards(h))
+            {
+                if (card && card.sourceMaster == master && card.droneItemIndicatorObj)
+                {
+                    return card.droneItemIndicatorObj.GetComponent<Image>();
+                }
+            }
+            return null;
         }
 
         private static Image DeadImage(Harness h, CharacterMaster master)
@@ -854,6 +1131,172 @@ namespace SevenUI.Tests
         {
             BaggedCardController card = DrifterBag.FindCard(h);
             return card && card.portraitIconImage && card.portraitIconImage.texture ? card.portraitIconImage.texture.name : null;
+        }
+
+        // Dropped items, and the gem color each one's bag should take: its tier's as SevenUI shows it.
+        private static readonly (string Name, Color Tier)[] ItemTierCases =
+        {
+            (GameNames.Syringe, Palette.Text),
+            (GameNames.Knurl, Palette.CountBoss),
+            (GameNames.Fruit, Palette.Equipment),
+        };
+
+        // A ping of a dropped item shows the bag with its gem in the item's tier color, a different icon per tier.
+        private static IEnumerator ItemTier(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            foreach ((string name, Color tier) in ItemTierCases)
+            {
+                GenericPickupController pickup = h.SpawnPickup(name);
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                GameObject target = pickup.gameObject;
+                NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+                if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+                pinger.SetCurrentPing(new PingerController.PingInfo
+                {
+                    active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+                });
+                string expected = IconPrefix + ObjectIcons.Tinted(ObjectIcons.ItemIcon, tier);
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                    () => $"{expected} on a ping of {name}, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                h.Log($"{name} -> {renderer.sprite.name}");
+                pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                Object.Destroy(target);
+                yield return null;
+            }
+        }
+
+        // A ping of a dropped temporary item shows the bag with an hourglass, of an ethereal one the bag with the
+        // ethereal mark, each with the tier gem; a dropped lunar coin shows the coin. Made by setting the synced pickup
+        // state of a spawned Syringe, as the game's own drops of these carry it.
+        private static IEnumerator ItemKinds(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            PickupIndex syringe = PickupCatalog.FindPickupIndex(ItemCatalog.FindItemIndex(GameNames.Syringe));
+            MiscPickupDef coin = RoR2Content.MiscPickups.LunarCoin;
+            if (!coin) throw h.Fail("the game has no lunar coin pickup");
+            // The coin first: ColoredPingChat's hook throws on it and keeps the coin as the last pinged pickup, so every
+            // later ping of an object throws too until another item is pinged. The items after it clear that.
+            (string Kind, UniquePickup State, string Expected)[] cases =
+            {
+                ("lunar coin", new UniquePickup(PickupCatalog.FindPickupIndex(coin.miscPickupIndex)), ObjectIcons.LunarCoinIcon),
+                ("temporary", new UniquePickup(syringe) { decayValue = 1f },
+                    ObjectIcons.Tinted(ObjectIcons.TempItemIcon, Palette.Text)),
+                ("ethereal", new UniquePickup(syringe) { isRental = true },
+                    ObjectIcons.Tinted(ObjectIcons.EtherealItemIcon, Palette.Text)),
+            };
+            foreach ((string kind, UniquePickup state, string icon) in cases)
+            {
+                GenericPickupController pickup = h.SpawnPickup(GameNames.Syringe);
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                pickup.Network_pickupState = state;
+                GameObject target = pickup.gameObject;
+                NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+                if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+                try
+                {
+                    pinger.SetCurrentPing(new PingerController.PingInfo
+                    {
+                        active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+                    });
+                }
+                catch (System.NullReferenceException exception) when (exception.StackTrace.Contains("PingChat"))
+                {
+                    // ColoredPingChat's RebuildPing hook reads the pinged pickup's item sprite, which a lunar coin
+                    // hasn't, after the game has built the ping; the ping stands and SevenUI's icon is still checked.
+                    h.Log($"ColoredPingChat threw on the {kind} ping: {exception.Message}");
+                }
+                string expected = IconPrefix + icon;
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                    () => $"{expected} on a ping of a {kind} pickup, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                if (!ObjectIcons.Texture(icon)) throw h.Fail($"the {icon} icon is missing from the DLL");
+                h.Log($"{kind} -> {renderer.sprite.name}");
+                yield return h.Screenshot("item_kind_" + kind.Replace(' ', '_'));
+                pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                Object.Destroy(target);
+                yield return null;
+            }
+        }
+
+        // A ping of a printer shows the printer icon drawn as the game draws its pings: in the ping prefab's material
+        // and scale, untinted. Other mods restyle a shop's or printer's ping (ColoredPingChat gives it the item's icon
+        // with its own shader, which drew SevenUI's icon yellow); SevenUI's icon takes the game's look back.
+        private static IEnumerator PrinterPing(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            SpecialObjectAttributes printer = null;
+            yield return DrifterBag.Spawn(h, GameNames.Printer, found => printer = found);
+            if (!printer) throw h.Fail($"{GameNames.Printer} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(printer));
+            GameObject target = printer.transform.root.gameObject;
+            NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+            // As for a multishop terminal: the ping names the printer's item, so wait for it.
+            ShopTerminalBehavior shop = target.GetComponent<ShopTerminalBehavior>();
+            yield return h.Until(() => shop && shop.CurrentPickup().pickupIndex.isValid, () => $"an item in {target.name}",
+                IconTimeout);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            string expected = IconPrefix + ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.Text);
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                () => $"{expected} on the ping of {target.name}, not " +
+                      $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+            yield return null;
+            h.Log($"printer ping: shader {renderer.sharedMaterial.shader.name}, scale {renderer.transform.localScale}, " +
+                  $"tint {renderer.color}");
+            string look = GamePingLook(renderer);
+            if (look != null) throw h.Fail($"the ping of {target.name}: {look}");
+            yield return h.Screenshot("printer_ping");
+        }
+
+        // How a ping's icon differs from the game's ping prefab's (material shader, scale) or isn't drawn untinted;
+        // null if it doesn't.
+        private static string GamePingLook(SpriteRenderer renderer)
+        {
+            GameObject prefab = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Common/PingIndicator.prefab")
+                .WaitForCompletion();
+            PingIndicator ping = prefab ? prefab.GetComponent<PingIndicator>() : null;
+            SpriteRenderer template = ping ? ping.interactablePingGameObjects[0].GetComponent<SpriteRenderer>() : null;
+            if (!template) return "the game's ping prefab has no object icon to compare with";
+            if (renderer.sharedMaterial.shader != template.sharedMaterial.shader)
+            {
+                return $"drawn with {renderer.sharedMaterial.shader.name}, not the game's {template.sharedMaterial.shader.name}";
+            }
+            if (renderer.transform.localScale != template.transform.localScale)
+            {
+                return $"scaled {renderer.transform.localScale}, not the game's {template.transform.localScale}";
+            }
+            if (renderer.color != Color.white) return $"tinted {renderer.color}";
+            return null;
         }
 
         private static SpriteRenderer PingRenderer(GameObject target)

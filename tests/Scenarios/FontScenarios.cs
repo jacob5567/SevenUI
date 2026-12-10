@@ -22,6 +22,10 @@ namespace SevenUI.Tests
         private const float PingDistance = 5f;
         private const float PingTimeout = 3f;
         private const string PingNameFontName = "Barlow SemiBold";
+        private const string CostFontName = "Barlow Condensed Bold";
+        private const string CoinSpritesName = "SevenUICoins";
+        // A lunar coin cost is drawn with the coin's sprite (COST_LUNARCOIN_FORMAT), which must stay.
+        private const string SpriteTag = "<sprite";
 
         public static IEnumerable<Scenario> All()
         {
@@ -37,6 +41,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "turning_off_restores_game_font", Stages.TitanicPlains, TurningOffRestoresGameFont);
             yield return new Scenario(1, "lookingglass_stats_use_barlow", Stages.TitanicPlains, LookingGlassStatsUseBarlow);
             yield return new Scenario(1, "ping_name_uses_barlow", Stages.TitanicPlains, PingNameUsesBarlow);
+            yield return new Scenario(1, "cost_uses_barlow_condensed", Stages.TitanicPlains, CostUsesBarlowCondensed);
         }
 
         private static IEnumerator HudTextUsesBarlow(Harness h)
@@ -185,6 +190,97 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.BarlowPingNames, true);
             yield return h.Until(() => name.font.name == PingNameFontName,
                 () => $"the ping's name in Barlow again, not {name.font.name}", PingTimeout);
+        }
+
+        // The cost over a chest and a Lunar Pod is drawn in Barlow Condensed Bold (CostHologramFont), the pod's with its
+        // coin sprite still in the text, and goes back to the game's font with BarlowCosts off.
+        private static IEnumerator CostUsesBarlowCondensed(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+            PurchaseInteraction chest = null;
+            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.SmallChest}", found => chest = found);
+            yield return h.StandBefore(chest.gameObject);
+            TMP_Text cost = null;
+            yield return h.Until(() => (cost = CostText(chest.gameObject)) && cost.font && cost.font.name == CostFontName,
+                () => $"the chest's cost in {CostFontName}, not {(cost && cost.font ? cost.font.name : "no cost shown")} {h.Diagnosis()}",
+                PingTimeout);
+            h.Log($"chest cost \"{cost.text}\" in {cost.font.name}, {cost.fontSharedMaterial.name}");
+            string flat = CostMaterialProblem(cost);
+            if (flat != null) throw h.Fail($"the chest's cost {flat}");
+
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, false);
+            yield return h.Until(() => cost && cost.font.name.StartsWith(GameNames.GameFontPrefix),
+                () => $"the chest's cost back in the game's font with BarlowCosts off, not {(cost ? cost.font.name : "gone")}",
+                PingTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+            yield return h.Until(() => cost && cost.font.name == CostFontName,
+                () => $"the chest's cost in Barlow again, not {(cost ? cost.font.name : "gone")}", PingTimeout);
+
+            PurchaseInteraction pod = null;
+            yield return h.Spawned<PurchaseInteraction>($"{Commands.SpawnInteractable} {GameNames.LunarPod}", found => pod = found);
+            yield return h.StandBefore(pod.gameObject);
+            TMP_Text podCost = null;
+            yield return h.Until(() => (podCost = CostText(pod.gameObject)) && podCost.font && podCost.font.name == CostFontName &&
+                                       podCost.text.Contains(SpriteTag),
+                () => $"the Lunar Pod's cost in {CostFontName} with its coin, not " +
+                      $"{(podCost && podCost.font ? $"\"{podCost.text}\" in {podCost.font.name}" : "no cost shown")}",
+                PingTimeout);
+            h.Log($"Lunar Pod cost \"{podCost.text}\" in {podCost.font.name}, {podCost.fontSharedMaterial.name}");
+            flat = CostMaterialProblem(podCost);
+            if (flat != null) throw h.Fail($"the Lunar Pod's cost {flat}");
+            // SevenUI's coin, as in the money row, at the game's coin's place: the text draws it from SevenUI's sprites,
+            // which hold the coin itself (not only fall back to the game's). TMP leaves textInfo.spriteCount at 0 for
+            // this text, so the sprite is found among its characters.
+            yield return h.Until(() => podCost && podCost.spriteAsset && podCost.spriteAsset.name == CoinSpritesName,
+                () => $"the Lunar Pod's cost draws its coin from {(podCost && podCost.spriteAsset ? podCost.spriteAsset.name : "the default sprites")}, " +
+                      $"not {CoinSpritesName}", PingTimeout);
+            TMP_SpriteAsset holder = TMP_SpriteAsset.SearchForSpriteByHashCode(podCost.spriteAsset,
+                TMP_TextUtilities.GetSimpleHashCode("LunarCoin"), true, out int coinIndex);
+            if (holder != podCost.spriteAsset) throw h.Fail($"the Lunar Pod's coin comes from {(holder ? holder.name : "nowhere")}, not {CoinSpritesName}");
+            podCost.ForceMeshUpdate();
+            bool drawsCoin = false;
+            for (int i = 0; i < podCost.textInfo.characterCount; i++)
+            {
+                if (podCost.textInfo.characterInfo[i].elementType == TMP_TextElementType.Sprite) drawsCoin = true;
+            }
+            if (!drawsCoin) throw h.Fail($"the Lunar Pod's cost \"{podCost.text}\" draws no coin");
+            yield return h.Screenshot("cost_barlow");
+
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, false);
+            yield return h.Until(() => podCost && podCost.font.name.StartsWith(GameNames.GameFontPrefix) &&
+                                       (!podCost.spriteAsset || podCost.spriteAsset.name != CoinSpritesName),
+                () => $"the Lunar Pod's cost back in the game's font and coin with BarlowCosts off, not " +
+                      $"{(podCost ? $"{podCost.font.name}, sprites {(podCost.spriteAsset ? podCost.spriteAsset.name : "default")}" : "gone")}",
+                PingTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+        }
+
+        // What makes a cost's material differ from the design's flat letters with a hard drop shadow (the hologram's
+        // dilate and glow made Barlow heavy, and its glow filled each letter's box), or null.
+        private static string CostMaterialProblem(TMP_Text cost)
+        {
+            Material material = cost.fontSharedMaterial;
+            if (!material) return "has no material";
+            if (material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow)) return $"still glows ({material.name})";
+            if (material.HasProperty(ShaderUtilities.ID_FaceDilate) && material.GetFloat(ShaderUtilities.ID_FaceDilate) != 0f)
+            {
+                return $"is thickened by {material.GetFloat(ShaderUtilities.ID_FaceDilate)} ({material.name})";
+            }
+            if (!material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay)) return $"has no drop shadow ({material.name})";
+            if (material.HasProperty(ShaderUtilities.ID_UnderlayDilate) && material.GetFloat(ShaderUtilities.ID_UnderlayDilate) != 0f)
+            {
+                return $"has a grown shadow, {material.GetFloat(ShaderUtilities.ID_UnderlayDilate)} ({material.name})";
+            }
+            return null;
+        }
+
+        // The cost hologram over an object, once a player is near enough for its projector to show one.
+        private static TMP_Text CostText(GameObject target)
+        {
+            RoR2.Hologram.HologramProjector projector = target.GetComponent<RoR2.Hologram.HologramProjector>();
+            GameObject shown = projector ? projector.hologramContentInstance : null;
+            CostHologramContent content = shown ? shown.GetComponent<CostHologramContent>() : null;
+            return content ? content.targetTextMesh : null;
         }
 
         private static TMP_Text PingName()

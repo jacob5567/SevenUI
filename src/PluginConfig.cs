@@ -9,6 +9,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> BarlowFont;
         public readonly ConfigEntry<bool> MonospaceDamageNumbers;
         public readonly ConfigEntry<bool> BarlowPingNames;
+        public readonly ConfigEntry<bool> BarlowCosts;
         public readonly ConfigEntry<bool> FlatPanels;
         public readonly ConfigEntry<bool> TightMargins;
         public readonly ConfigEntry<bool> ScoreboardBesideRunInfo;
@@ -32,6 +33,8 @@ namespace SevenUI
         public readonly ConfigEntry<bool> GroundPingPin;
         public readonly ConfigEntry<bool> EdgeArrows;
         public readonly ConfigEntry<bool> DeadAllyMark;
+        public readonly ConfigEntry<bool> DroneUpgradeMark;
+        public readonly ConfigEntry<bool> OperatorQueue;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -45,6 +48,10 @@ namespace SevenUI
             BarlowPingNames = config.Bind("Text", "BarlowPingNames", true,
                 "Draw the player's name and the distance over each ping in Barlow with a drop shadow, as in the chat, instead of the " +
                 "game's outlined font. Languages the game draws in Noto Sans keep it.");
+            BarlowCosts = config.Bind("Text", "BarlowCosts", true,
+                "Draw the cost floating over chests, shrines and other paid objects in Barlow Condensed Bold instead of " +
+                "the game's font, flat with a hard drop shadow in place of the game's glow, and with SevenUI's lunar coin. Its " +
+                "color stays the game's.");
             FlatPanels = config.Bind("Panels", "FlatPanels", true,
                 "Draw the HUD flat: facing the screen squarely instead of leaning in, with flat translucent panels, flat " +
                 "bars and slots, and the health numbers as text. Off brings back the game's look.");
@@ -117,6 +124,12 @@ namespace SevenUI
             DeadAllyMark = config.Bind("Icons", "DeadAllyMark", true,
                 "Show SevenUI's red X over a dead ally's portrait on the ally cards. Off shows the game's. " +
                 "Only with FlatPanels on.");
+            DroneUpgradeMark = config.Bind("Icons", "DroneUpgradeMark", true,
+                "Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone " +
+                "Parts, Box of Dynamite). Off shows the game's. Only with FlatPanels on.");
+            OperatorQueue = config.Bind("Icons", "OperatorQueue", true,
+                "Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's " +
+                "kind (combat, healing, utility). Off shows the game's. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,
