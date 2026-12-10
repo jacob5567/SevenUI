@@ -38,6 +38,7 @@ namespace SevenUI.Tests
         private const float OperatorQueueTimeout = 5f;
         private const float OperatorAlignPixels = 1f;
         private static readonly Vector3[] OperatorCorners = new Vector3[4];
+        private static readonly Vector2[] OperatorScreenCorners = new Vector2[4];
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
         // The game destroys a dead drone's master a second after its death; well past that.
@@ -822,6 +823,7 @@ namespace SevenUI.Tests
         private static string OperatorQueueProblem(DroneTechController controller, DroneTechSurvivorUIController ui, bool sevenUI)
         {
             float? firstRight = null;
+            List<Vector2> spans = new List<Vector2>();
             ChildLocator overlay = ui.overlayInstanceChildLocator;
             if (!overlay) return "no queue display";
             Transform queueTransform = overlay.FindChild("Secondary Queue");
@@ -859,6 +861,7 @@ namespace SevenUI.Tests
                     // The cells end at one right edge on screen, within a pixel: the HUD's camera sees the cluster at a
                     // slant, so edges level in the canvas can be pixels apart on screen.
                     float right = ScreenRight(content);
+                    spans.Add(new Vector2(OperatorScreenCorners[0].y, OperatorScreenCorners[1].y));
                     if (firstRight == null)
                     {
                         firstRight = right;
@@ -882,6 +885,16 @@ namespace SevenUI.Tests
                 if (!Close(type.color, gameColor)) return $"{name}'s icon is {type.color}, not the game's {gameColor}";
                 if (outline && !Close(outline.color, gameColor)) return $"{name}'s outline is {outline.color}, not the game's {gameColor}";
             }
+            // The cells stack upward from slot 1 with one gap between each pair, within a pixel on screen.
+            for (int i = 2; i < spans.Count; i++)
+            {
+                float lower = spans[i - 1].x - spans[i - 2].y;
+                float upper = spans[i].x - spans[i - 1].y;
+                if (lower <= 0f || Mathf.Abs(upper - lower) > OperatorAlignPixels)
+                {
+                    return $"the gap over slot {i} is {upper:F1} pixels and over slot {i - 1} {lower:F1}, not one gap";
+                }
+            }
             return null;
         }
 
@@ -890,8 +903,11 @@ namespace SevenUI.Tests
             Canvas canvas = graphic.canvas;
             Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             graphic.rectTransform.GetWorldCorners(OperatorCorners);
-            return (RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[2]).x +
-                    RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[3]).x) / 2f;
+            for (int i = 0; i < 4; i++)
+            {
+                OperatorScreenCorners[i] = RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[i]);
+            }
+            return (OperatorScreenCorners[2].x + OperatorScreenCorners[3].x) / 2f;
         }
 
         // Each slot's parts as drawn (paths, rects, scales, colors), for a look that only shows on screen.

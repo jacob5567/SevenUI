@@ -104,6 +104,10 @@ namespace SevenUI
         // rounding doesn't rewrite it every frame.
         private const float AlignTolerance = 0.1f;
         private static readonly Vector3[] Corners = new Vector3[4];
+        private static readonly Vector2[] ScreenCorners = new Vector2[4];
+        // The gap between cells, in shares of the upper cell's height: the game's gap between its second and third
+        // cells, 2.24 canvas units under cells 15.36 tall, the tighter of its two.
+        private const float CellGapShare = 0.146f;
 
         private readonly HUD hud;
         private readonly Transform root;
@@ -145,7 +149,7 @@ namespace SevenUI
                 DroneInfo drone = DroneAt(i, out SlotState state);
                 Style(queue[i], state, drone);
             }
-            AlignRightEdges(queue);
+            AlignCells(queue);
             styled = true;
             PruneGone();
         }
@@ -362,40 +366,52 @@ namespace SevenUI
             if (slot.Outline) slot.Outline.color = ui.UnReadyColor;
         }
 
-        // The game draws the first slot larger than the others and the cells' right edges a few pixels apart on screen
-        // (the HUD's camera sees the cluster at a slant, so edges level in the canvas aren't level on screen); each later
-        // cell is moved sideways so its right edge meets the first one's on screen. Worked out from where the cells are
-        // drawn each frame, so it settles within a frame or two and follows the game if it moves the queue.
-        private static void AlignRightEdges(Slot[] queue)
+        // The game draws the first slot larger than the others, and leaves the cells' right edges a few pixels apart on
+        // screen and a wider gap under the second cell than under the third. The HUD's camera sees the cluster at a slant,
+        // so cells level in the canvas aren't level on screen. Each later cell is therefore moved on screen: its right
+        // edge meets the first one's, and it sits CellGapShare of its own height above the cell below it. The first cell
+        // stays where the game puts it, by the pointer. Worked out from where the cells are drawn each frame, so it
+        // settles within a frame or two and follows the game if it moves the queue.
+        private static void AlignCells(Slot[] queue)
         {
             if (queue[0] == null || !queue[0].Content) return;
             Canvas canvas = queue[0].Content.canvas;
             Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-            float right = ScreenRight(camera, queue[0].Content.rectTransform, out _);
+            Rect below = ScreenBox(camera, queue[0].Content.rectTransform);
             for (int i = 1; i < queue.Length; i++)
             {
                 if (queue[i] == null || !queue[i].Content) continue;
                 RectTransform cell = queue[i].Content.rectTransform;
-                float cellRight = ScreenRight(camera, cell, out float pixelsPerUnit);
-                if (pixelsPerUnit <= 0f) continue;
-                // The cell's anchored position is in its parent's units, which the cell's own scale shrinks.
-                float shift = (right - cellRight) / pixelsPerUnit * cell.localScale.x;
-                if (Mathf.Abs(shift) < AlignTolerance) continue;
-                cell.anchoredPosition += new Vector2(shift, 0f);
+                Rect box = ScreenBox(camera, cell);
+                if (box.width <= 0f || box.height <= 0f || cell.rect.width <= 0f || cell.rect.height <= 0f) continue;
+                // Screen pixels to the parent's units, in which the anchored position is, through the cell's own size
+                // and scale.
+                float toParentX = cell.rect.width * cell.localScale.x / box.width;
+                float toParentY = cell.rect.height * cell.localScale.y / box.height;
+                Vector2 shift = new Vector2((below.xMax - box.xMax) * toParentX,
+                    (below.yMax + CellGapShare * box.height - box.yMin) * toParentY);
+                if (Mathf.Abs(shift.x) < AlignTolerance) shift.x = 0f;
+                if (Mathf.Abs(shift.y) < AlignTolerance) shift.y = 0f;
+                if (shift != Vector2.zero)
+                {
+                    cell.anchoredPosition += shift;
+                    box = ScreenBox(camera, cell);
+                }
+                below = box;
             }
         }
 
-        // The middle of the rect's right edge on screen, and how many screen pixels one of the rect's own units spans.
-        private static float ScreenRight(Camera camera, RectTransform rect, out float pixelsPerUnit)
+        // The rect on screen, each edge at the middle of the rect's side.
+        private static Rect ScreenBox(Camera camera, RectTransform rect)
         {
             rect.GetWorldCorners(Corners);
-            float right = (RectTransformUtility.WorldToScreenPoint(camera, Corners[2]).x +
-                           RectTransformUtility.WorldToScreenPoint(camera, Corners[3]).x) / 2f;
-            float left = (RectTransformUtility.WorldToScreenPoint(camera, Corners[0]).x +
-                          RectTransformUtility.WorldToScreenPoint(camera, Corners[1]).x) / 2f;
-            float width = rect.rect.width;
-            pixelsPerUnit = width > 0f ? (right - left) / width : 0f;
-            return right;
+            for (int i = 0; i < Corners.Length; i++)
+            {
+                ScreenCorners[i] = RectTransformUtility.WorldToScreenPoint(camera, Corners[i]);
+            }
+            // Corners: bottom left, top left, top right, bottom right.
+            return Rect.MinMaxRect((ScreenCorners[0].x + ScreenCorners[1].x) / 2f, (ScreenCorners[0].y + ScreenCorners[3].y) / 2f,
+                (ScreenCorners[2].x + ScreenCorners[3].x) / 2f, (ScreenCorners[1].y + ScreenCorners[2].y) / 2f);
         }
 
         private static float CornerMultiplier(Image image)
