@@ -75,6 +75,8 @@ namespace SevenUI
             { "ShrineGoldshoresAccess", "goldaltar" },
             { "GoldshoresBeacon", "geode" },
             { "TripleDroneShop", "droneshop" },
+            // Each of the shop's three terminals, which the Radar Scanner marks and a ping can target on its own.
+            { "TripleDroneShopTerminal", "drone" },
             { "GLPressurePlate", "plate" },
             { "Sconce", "sconce" },
             { "HallowedCauldron", "hallowcauldron" },

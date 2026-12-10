@@ -105,6 +105,7 @@ namespace SevenUI.Tests
             ("MoonBatteryMass", "pillar"),
             ("SurvivorPodBatteryPanel", "pod"),
             ("TripleDroneShop", "droneshop"),
+            ("TripleDroneShopTerminal(Clone)", "drone"),
             ("FrogInteractable", "frog"),
             ("NewtStatue (1)", "newt"),
             ("NewtStatueWaterfall", "newt"),
