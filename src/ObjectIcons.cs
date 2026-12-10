@@ -22,6 +22,13 @@ namespace SevenUI
         private const char TintSeparator = '#';
         private const string BaseLayer = "_base";
         private const string AccentLayer = "_accent";
+        // A world icon's key (Shadowed): the icon's key, then this. It is drawn with a hard drop shadow, black at 66%
+        // and offset down and right by 2/72 of its width (2 px at 72 px, about a nearby ping), the same shadow as the
+        // costs (FontLibrary.HardShadow), so its thin lines hold up on a bright sky.
+        private const string ShadowSuffix = "~shadow";
+        private const string ShadowTextureMark = " (shadow)";
+        private const float ShadowOffsetShare = 2f / 72f;
+        private static readonly Color32 ShadowColor = new Color32(0, 0, 0, 168);
         public const string ItemIcon = "item";
         public const string PrinterIcon = "printer";
         // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
@@ -242,6 +249,13 @@ namespace SevenUI
         // A key for the icon drawn in a tint: the plain icon's lines with its accent in that color.
         public static string Tinted(string key, Color tint) => key + TintSeparator + ColorUtility.ToHtmlStringRGB(tint);
 
+        // A key for the icon drawn with its drop shadow, for icons over the world (pings and radar markers).
+        public static string Shadowed(string key) => key == null || key.EndsWith(ShadowSuffix, StringComparison.Ordinal)
+            ? key : key + ShadowSuffix;
+
+        // Whether a texture is an icon drawn with its drop shadow.
+        public static bool HasShadow(Texture texture) => texture && texture.name.EndsWith(ShadowTextureMark, StringComparison.Ordinal);
+
         // A dropped item's bag with its gem in the tier's color as SevenUI shows it (the pickup's base color through
         // GameColors). The pickup is synced (GenericPickupController's pickup state is a SyncVar), and the game shows its
         // tier in the world anyway, by its color and beam. With no pickup yet, the plain bag.
@@ -327,18 +341,28 @@ namespace SevenUI
             string cacheKey = key + "@" + width.ToString("R") + "@" + pivot.x.ToString("R") + "," + pivot.y.ToString("R");
             if (sprites.TryGetValue(cacheKey, out Sprite sprite) && sprite) return sprite;
             sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), pivot, texture.width / width);
-            sprite.name = "SevenUI_" + key;
+            // Named for the icon alone, shadow or not: the sprite shows the same icon.
+            sprite.name = "SevenUI_" + Unshadowed(key);
             sprites[cacheKey] = sprite;
             return sprite;
         }
 
+        private static string Unshadowed(string key) => key.EndsWith(ShadowSuffix, StringComparison.Ordinal)
+            ? key.Substring(0, key.Length - ShadowSuffix.Length) : key;
+
         // Mipmapped and trilinear, as the icons are drawn small and far below their 128 px.
         private static Texture2D Load(string key)
         {
-            int separator = key.IndexOf(TintSeparator);
-            Texture2D texture = separator < 0 ? Decode(key, true) : Compose(key.Substring(0, separator), key.Substring(separator + 1));
+            string plain = Unshadowed(key);
+            bool shadow = plain != key;
+            // A shadowed icon is drawn from a readable copy of the plain one, which AddShadow then destroys.
+            int separator = plain.IndexOf(TintSeparator);
+            Texture2D texture = separator < 0
+                ? Decode(plain, !shadow)
+                : Compose(plain.Substring(0, separator), plain.Substring(separator + 1), !shadow);
+            if (shadow) texture = AddShadow(texture);
             if (!texture) return null;
-            texture.name = "SevenUI_" + key;
+            texture.name = "SevenUI_" + plain + (shadow ? ShadowTextureMark : "");
             texture.filterMode = FilterMode.Trilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
             return texture;
@@ -346,7 +370,7 @@ namespace SevenUI
 
         // The plain icon's base layer with its accent layer over it, the accent's color multiplied by the tint (so a
         // dark edge stays dark). Made once per key; the layers are only read here.
-        private static Texture2D Compose(string key, string hex)
+        private static Texture2D Compose(string key, string hex, bool final)
         {
             if (!ColorUtility.TryParseHtmlString("#" + hex, out Color tint))
             {
@@ -377,13 +401,53 @@ namespace SevenUI
                 }
                 Texture2D texture = new Texture2D(lines.width, lines.height, TextureFormat.RGBA32, true);
                 texture.SetPixels32(under);
-                texture.Apply(true, true);
+                texture.Apply(true, final);
                 return texture;
             }
             finally
             {
                 if (lines) UnityEngine.Object.Destroy(lines);
                 if (accent) UnityEngine.Object.Destroy(accent);
+            }
+        }
+
+        // The icon over its own shape in the shadow color, moved down and right. The icon art leaves a margin wider than
+        // the offset, so the shadow stays inside the texture. Destroys the readable source.
+        private static Texture2D AddShadow(Texture2D source)
+        {
+            if (!source) return null;
+            try
+            {
+                int width = source.width;
+                int height = source.height;
+                int offset = Mathf.Max(1, Mathf.RoundToInt(width * ShadowOffsetShare));
+                Color32[] icon = source.GetPixels32();
+                Color32[] result = new Color32[icon.Length];
+                for (int y = 0; y < height; y++)
+                {
+                    // Rows run bottom to top, so the shadow under a pixel comes from the row above it.
+                    int fromY = y + offset;
+                    for (int x = 0; x < width; x++)
+                    {
+                        int fromX = x - offset;
+                        Color32 shadow = default;
+                        if (fromX >= 0 && fromY < height)
+                        {
+                            shadow = ShadowColor;
+                            shadow.a = (byte)(ShadowColor.a * icon[fromY * width + fromX].a / byte.MaxValue);
+                        }
+                        int i = y * width + x;
+                        result[i] = icon[i].a == byte.MaxValue ? icon[i] : Over(icon[i], shadow);
+                    }
+                }
+                Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, true);
+                texture.SetPixels32(result);
+                texture.Apply(true, true);
+                return texture;
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(source);
             }
         }
 

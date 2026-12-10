@@ -148,13 +148,17 @@ namespace SevenUI
             // The teleporter's marker and the ground ping's pin keep their own sprite's size (and the pin its place);
             // every other icon is the same size.
             bool pin = key == MovePinIcon;
-            bool ownSize = (key == TeleporterMarkerIcon || pin) && original;
+            bool keepTint = key == TeleporterMarkerIcon || pin;
+            bool ownSize = keepTint && original;
             float width = ownSize ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
             Vector2 pivot = pin ? ObjectIcons.PivotOf(original) : new Vector2(0.5f, 0.5f);
             swap = new Swap
             {
-                Target = target, Original = original, Icon = ObjectIcons.IconSprite(key, width, pivot),
-                OriginalColor = renderer.color, KeepTint = key == TeleporterMarkerIcon || pin,
+                // An object's icon has a hard drop shadow so its thin lines hold up on a bright sky; the teleporter's
+                // marker and the pin, tinted by the game like its own markers, keep their plain look.
+                Target = target, Original = original,
+                Icon = ObjectIcons.IconSprite(keepTint ? key : ObjectIcons.Shadowed(key), width, pivot),
+                OriginalColor = renderer.color, KeepTint = keepTint,
             };
             swaps[renderer] = swap;
             if (SevenUIPlugin.Settings.DebugLogging.Value)

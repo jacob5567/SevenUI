@@ -301,8 +301,9 @@ namespace SevenUI.Tests
             yield return DrifterBag.Empty(h, repossess, bag);
         }
 
-        // A ping of a chest shows the chest icon at the game's sprite's size; with PingIcons off, the game's sprite. A
-        // barrel's icon is the same size as the chest's, though the game's barrel sprite is a third of that.
+        // A ping of a chest shows the chest icon, with its drop shadow, at the game's sprite's size; with PingIcons off,
+        // the game's sprite. A barrel's icon is the same size as the chest's, though the game's barrel sprite is a third
+        // of that.
         private static IEnumerator Ping(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -331,6 +332,8 @@ namespace SevenUI.Tests
             yield return h.Until(() => renderer.sprite.name == IconPrefix + "chest",
                 () => $"the chest icon on the ping, not {renderer.sprite.name}", IconTimeout);
             Sprite icon = renderer.sprite;
+            if (!ObjectIcons.HasShadow(icon.texture)) throw h.Fail($"the ping's icon ({icon.texture.name}) has no drop shadow");
+            yield return h.Screenshot("ping_shadow");
 
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
@@ -371,7 +374,8 @@ namespace SevenUI.Tests
             h.Log($"barrel and chest icons both {icon.rect.width / icon.pixelsPerUnit:0.###} wide in the world");
         }
 
-        // A Radar Scanner marker on a Shrine of Chance shows its icon (the reveal the scanner's pulse makes, on one object).
+        // A Radar Scanner marker on a Shrine of Chance shows its icon, with its drop shadow (the reveal the scanner's pulse
+        // makes, on one object).
         private static IEnumerator Radar(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -397,6 +401,10 @@ namespace SevenUI.Tests
                 () => $"the Shrine of Chance icon on the radar marker, not {renderer.sprite.name}", IconTimeout);
             // The marker's prefab tints its sprite yellow; the icon carries its own color.
             if (renderer.color != Color.white) throw h.Fail($"the radar marker's icon is tinted {renderer.color}");
+            if (!ObjectIcons.HasShadow(renderer.sprite.texture))
+            {
+                throw h.Fail($"the radar marker's icon ({renderer.sprite.texture.name}) has no drop shadow");
+            }
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the radar marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
