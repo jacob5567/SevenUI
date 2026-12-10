@@ -36,6 +36,8 @@ namespace SevenUI.Tests
         // A combat, a healing and a utility drone (Gunner, Healing and Transport Drones), for Operator's queue.
         private static readonly string[] OperatorQueueMasters = { "Drone1Master", "Drone2Master", "HaulerDroneMaster" };
         private const float OperatorQueueTimeout = 5f;
+        private const float OperatorAlignPixels = 1f;
+        private static readonly Vector3[] OperatorCorners = new Vector3[4];
         // How far ahead of the player the ground is pinged.
         private const float GroundPingDistance = 5f;
         // The game destroys a dead drone's master a second after its death; well past that.
@@ -819,6 +821,7 @@ namespace SevenUI.Tests
         // What is wrong with the queue's slots for the look expected, or null when all three show a drone as expected.
         private static string OperatorQueueProblem(DroneTechController controller, DroneTechSurvivorUIController ui, bool sevenUI)
         {
+            float? firstRight = null;
             ChildLocator overlay = ui.overlayInstanceChildLocator;
             if (!overlay) return "no queue display";
             Transform queueTransform = overlay.FindChild("Secondary Queue");
@@ -853,6 +856,17 @@ namespace SevenUI.Tests
                     if (!Close(type.color, color)) return $"{name}'s icon is {type.color}, not {color}";
                     if (content.sprite != FlatSprite.Rounded) return $"{name}'s cell is {(content.sprite ? content.sprite.name : "no sprite")}, not rounded";
                     if (outline && outline.color.a > 0f) return $"{name} still has the game's outline, {outline.color}";
+                    // The cells end at one right edge on screen, within a pixel: the HUD's camera sees the cluster at a
+                    // slant, so edges level in the canvas can be pixels apart on screen.
+                    float right = ScreenRight(content);
+                    if (firstRight == null)
+                    {
+                        firstRight = right;
+                    }
+                    else if (Mathf.Abs(right - firstRight.Value) > OperatorAlignPixels)
+                    {
+                        return $"{name}'s right edge is at screen x {right:F1}, not slot 1's {firstRight.Value:F1}";
+                    }
                     continue;
                 }
                 if (content.sprite == FlatSprite.Rounded) return $"{name}'s cell is still SevenUI's rounded one";
@@ -869,6 +883,15 @@ namespace SevenUI.Tests
                 if (outline && !Close(outline.color, gameColor)) return $"{name}'s outline is {outline.color}, not the game's {gameColor}";
             }
             return null;
+        }
+
+        private static float ScreenRight(Graphic graphic)
+        {
+            Canvas canvas = graphic.canvas;
+            Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            graphic.rectTransform.GetWorldCorners(OperatorCorners);
+            return (RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[2]).x +
+                    RectTransformUtility.WorldToScreenPoint(camera, OperatorCorners[3]).x) / 2f;
         }
 
         // Each slot's parts as drawn (paths, rects, scales, colors), for a look that only shows on screen.

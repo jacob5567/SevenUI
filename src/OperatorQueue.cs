@@ -57,6 +57,7 @@ namespace SevenUI
             public Image Pointer;
             public RectValues TypeRect;
             public RectValues PortraitRect;
+            public Vector2 ContentPosition;
             public ImageValues ContentLook;
             public ImageValues NoDroneLook;
             public Color PointerColor;
@@ -99,6 +100,10 @@ namespace SevenUI
         private const float WashAlpha = 0.9f;
         private static readonly Color SlotBase = Palette.ItemSlot;
         private const float ColorTolerance = 0.002f;
+        // A shift smaller than this, in the cell's parent's units (about a fifth of a pixel at 1440p), is left alone so
+        // rounding doesn't rewrite it every frame.
+        private const float AlignTolerance = 0.1f;
+        private static readonly Vector3[] Corners = new Vector3[4];
 
         private readonly HUD hud;
         private readonly Transform root;
@@ -140,6 +145,7 @@ namespace SevenUI
                 DroneInfo drone = DroneAt(i, out SlotState state);
                 Style(queue[i], state, drone);
             }
+            AlignRightEdges(queue);
             styled = true;
             PruneGone();
         }
@@ -221,6 +227,7 @@ namespace SevenUI
                 Pointer = pointer ? pointer.GetComponent<Image>() : null,
                 TypeRect = RectOf(type.rectTransform),
                 PortraitRect = RectOf(portrait.rectTransform),
+                ContentPosition = content.rectTransform.anchoredPosition,
                 ContentLook = LookOf(content),
             };
             if (slot.NoDrone)
@@ -316,6 +323,10 @@ namespace SevenUI
             if (!slot.Type || !slot.Content || !slot.Portrait) return;
             SetRect(slot.Type.rectTransform, slot.TypeRect.Position, slot.TypeRect.Size);
             SetRect(slot.Portrait.rectTransform, slot.PortraitRect.Position, slot.PortraitRect.Size);
+            if (slot.Content.rectTransform.anchoredPosition != slot.ContentPosition)
+            {
+                slot.Content.rectTransform.anchoredPosition = slot.ContentPosition;
+            }
             SetImage(slot.Content, slot.ContentLook.Sprite, slot.ContentLook.Type, slot.ContentLook.Color,
                 slot.ContentLook.PixelsPerUnitMultiplier);
             if (slot.ContentMask)
@@ -349,6 +360,42 @@ namespace SevenUI
             SetTexture(slot.Type, null, ui.UnReadyColor);
             slot.Type.gameObject.SetActive(false);
             if (slot.Outline) slot.Outline.color = ui.UnReadyColor;
+        }
+
+        // The game draws the first slot larger than the others and the cells' right edges a few pixels apart on screen
+        // (the HUD's camera sees the cluster at a slant, so edges level in the canvas aren't level on screen); each later
+        // cell is moved sideways so its right edge meets the first one's on screen. Worked out from where the cells are
+        // drawn each frame, so it settles within a frame or two and follows the game if it moves the queue.
+        private static void AlignRightEdges(Slot[] queue)
+        {
+            if (queue[0] == null || !queue[0].Content) return;
+            Canvas canvas = queue[0].Content.canvas;
+            Camera camera = canvas && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            float right = ScreenRight(camera, queue[0].Content.rectTransform, out _);
+            for (int i = 1; i < queue.Length; i++)
+            {
+                if (queue[i] == null || !queue[i].Content) continue;
+                RectTransform cell = queue[i].Content.rectTransform;
+                float cellRight = ScreenRight(camera, cell, out float pixelsPerUnit);
+                if (pixelsPerUnit <= 0f) continue;
+                // The cell's anchored position is in its parent's units, which the cell's own scale shrinks.
+                float shift = (right - cellRight) / pixelsPerUnit * cell.localScale.x;
+                if (Mathf.Abs(shift) < AlignTolerance) continue;
+                cell.anchoredPosition += new Vector2(shift, 0f);
+            }
+        }
+
+        // The middle of the rect's right edge on screen, and how many screen pixels one of the rect's own units spans.
+        private static float ScreenRight(Camera camera, RectTransform rect, out float pixelsPerUnit)
+        {
+            rect.GetWorldCorners(Corners);
+            float right = (RectTransformUtility.WorldToScreenPoint(camera, Corners[2]).x +
+                           RectTransformUtility.WorldToScreenPoint(camera, Corners[3]).x) / 2f;
+            float left = (RectTransformUtility.WorldToScreenPoint(camera, Corners[0]).x +
+                          RectTransformUtility.WorldToScreenPoint(camera, Corners[1]).x) / 2f;
+            float width = rect.rect.width;
+            pixelsPerUnit = width > 0f ? (right - left) / width : 0f;
+            return right;
         }
 
         private static float CornerMultiplier(Image image)
