@@ -19,7 +19,8 @@ lined up. bag_weight is a glyph, not an object icon, and is left as drawn.
 Tier-tinted icons come in layers that take their plain icon's transform (LAYERED), so they line up with it and with
 each other: <name>_base.svg is the drawing in white lines, <name>_accent.svg the mark ObjectIcons tints in a tier's
 color at run time (white, with any dark edge, which the tint leaves dark). The dropped item's bag takes its gem's
-color from the pickup's tier, the printer's corner square that of the tier it takes.
+color from the pickup's tier, the printer's corner square that of the tier it takes. A few icons are drawn smaller
+(SCALES).
 
 Needs cairosvg and Pillow (pip install cairosvg Pillow).
 Usage: render_object_icons.py
@@ -46,6 +47,8 @@ TELEPORTER = "teleporter"
 TELEPORTER_PARTS = ("teleporter", "teleporter_mono", "teleporter_dot")
 # Plain icons whose tinted layers share their transform.
 LAYERED = ("item", "printer")
+# Icons drawn smaller than the even size (Jacob, 2026-12-10): the barrels, tall and narrow, still read big at it.
+SCALES = {"barrel": 0.65, "eqbarrel": 0.8}
 LAYER_SUFFIXES = ("_base", "_accent")
 # Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its head filled around a hole), the
 # arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68 canvas, pointing down as the game's does) and
@@ -108,7 +111,7 @@ def main():
             final = scaled(svg, box, fit(box, TARGET_AREA_SIDE, MAX_SIDE))
         else:
             box = drawn_box(svg)
-            final = scaled(svg, box, fit(box, TARGET_AREA_SIDE, MAX_SIDE))
+            final = scaled(svg, box, fit(box, TARGET_AREA_SIDE, MAX_SIDE) * SCALES.get(name, 1.0))
         render(final).save(os.path.join(OUT, name + ".png"))
     print(f"{len(sources)} icons written to {OUT}")
 
