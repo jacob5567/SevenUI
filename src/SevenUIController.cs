@@ -145,6 +145,7 @@ namespace SevenUI
             EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
             PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
             CostHologramFont.Update(SevenUIPlugin.Settings.BarlowCosts.Value);
+            WorldPickupOutlines.Update(SevenUIPlugin.Settings.WorldItemOutlines.Value, SevenUIPlugin.Settings.WorldItemParticles.Value);
             operatorQueue.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.OperatorQueue.Value);
             foreach (IStyler styler in updateOrder)
             {
@@ -237,6 +238,7 @@ namespace SevenUI
             EdgeArrows.Describe(output);
             PingNameFont.Describe(output);
             CostHologramFont.Describe(output);
+            WorldPickupOutlines.Describe(output);
         }
 
         private void OnDestroy()

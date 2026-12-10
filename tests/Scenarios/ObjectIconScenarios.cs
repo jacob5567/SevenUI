@@ -76,6 +76,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_printer_ping", Stages.TitanicPlains, PrinterPing);
             yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
             yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
+            yield return new Scenario(1, "object_icons_world_outlines", Stages.TitanicPlains, WorldOutlines);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -1142,6 +1143,39 @@ namespace SevenUI.Tests
         };
 
         // A ping of a dropped item shows the bag with its gem in the item's tier color, a different icon per tier.
+        // A drop of each tier and an equipment: its outline in SevenUI's shade of the tier, the game's color with
+        // WorldItemOutlines off, and the shade again when turned back on; a drop whose pickup changes takes the new shade.
+        private static IEnumerator WorldOutlines(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, true);
+            List<GenericPickupController> drops = new List<GenericPickupController>();
+            foreach (PickupIndex index in WorldOutlineChecks.TierPickups())
+            {
+                GenericPickupController drop = h.SpawnPickup(GameNames.Syringe);
+                drop.Network_pickupState = new UniquePickup(index);
+                h.OnCleanup(() =>
+                {
+                    if (drop) Object.Destroy(drop.gameObject);
+                });
+                drops.Add(drop);
+            }
+            if (drops.Count < 2) throw h.Fail("fewer than two tiers of pickup could be dropped");
+            foreach (bool shaded in new[] { true, false, true })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, shaded);
+                foreach (GenericPickupController drop in drops)
+                {
+                    yield return h.Until(() => WorldOutlineChecks.OutlineProblem(drop, shaded) == null,
+                        () => $"{WorldOutlineChecks.OutlineProblem(drop, shaded)} {h.Diagnosis()}");
+                }
+            }
+            // The first drop becomes the last one's pickup, as a reroll does.
+            drops[0].Network_pickupState = drops[drops.Count - 1].Network_pickupState;
+            yield return h.Until(() => WorldOutlineChecks.OutlineProblem(drops[0], true) == null,
+                () => $"after its pickup changed, {WorldOutlineChecks.OutlineProblem(drops[0], true)} {h.Diagnosis()}");
+            h.Log($"{drops.Count} drops outlined in SevenUI's shades");
+        }
+
         private static IEnumerator ItemTier(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);

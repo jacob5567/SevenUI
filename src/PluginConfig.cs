@@ -35,6 +35,8 @@ namespace SevenUI
         public readonly ConfigEntry<bool> DeadAllyMark;
         public readonly ConfigEntry<bool> DroneUpgradeMark;
         public readonly ConfigEntry<bool> OperatorQueue;
+        public readonly ConfigEntry<bool> WorldItemOutlines;
+        public readonly ConfigEntry<bool> WorldItemParticles;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -130,6 +132,13 @@ namespace SevenUI
             OperatorQueue = config.Bind("Icons", "OperatorQueue", true,
                 "Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's " +
                 "kind (combat, healing, utility). Off shows the game's. Only with FlatPanels on.");
+
+            WorldItemOutlines = config.Bind("World", "WorldItemOutlines", true,
+                "Outline items and equipment lying in the world in SevenUI's shade of their tier instead of the game's " +
+                "brighter tier color. Off shows the game's.");
+            WorldItemParticles = config.Bind("World", "WorldItemParticles", false,
+                "Tint the colored particles around items and equipment lying in the world in the same shade as their " +
+                "outline. Only with WorldItemOutlines on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,
