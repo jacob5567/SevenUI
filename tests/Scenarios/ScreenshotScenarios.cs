@@ -120,6 +120,7 @@ namespace SevenUI.Tests
             yield return Shot("drifter_bag_display_matches_game", DrifterBagDisplayMatchesGame);
             yield return Shot("drifter_bag_slams", DrifterBagSlams);
             yield return Shot("ally_world_markers", AllyWorldMarkers);
+            yield return Shot("ping_icon_fixes", PingIconFixes);
             // Starts the teleporter, which changes the stage, so it goes last.
             yield return new Scenario(2, "boss_bar", Stages.TitanicPlains, BossBar);
         }
@@ -361,6 +362,84 @@ namespace SevenUI.Tests
         // of the player as Commando, one badly hurt (the critically hurt icon), then off screen (the arrow at the
         // screen's edge, in both looks), then one killed (the dead mark, shown while its body falls). Logs where each
         // ally is on the screen, for cropping.
+        // The objects shot by PingIconFixes, left to right; each is spawned where the console puts it, beside the
+        // player, who steps this far sideways between them and then this far back to shoot the row.
+        private static readonly string[] PingRowCards =
+        {
+            GameNames.Printer, GameNames.Multishop, GameNames.SmallChest, GameNames.Barrel, GameNames.EquipmentBarrel,
+        };
+        private const float PingRowSpread = 4f;
+        private const float PingRowBack = 9f;
+        private const float PingRowLift = 1f;
+        private const float PingRowAimHeight = 1.5f;
+        private const float PingRowRevealSeconds = 30f;
+
+        // Pings of a printer and of a multishop terminal (white, not ColoredPingChat's yellow), then Radar Scanner markers
+        // over a row of a printer, a multishop, a chest, a barrel and an equipment barrel (the barrels drawn smaller than
+        // the even size), shot from a few meters back so the icons show above the objects.
+        private static IEnumerator PingIconFixes(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
+            CharacterBody player = Harness.LocalBody;
+            Vector3 start = player.footPosition;
+            Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            List<GameObject> row = new List<GameObject>();
+            List<SpecialObjectAttributes> wholes = new List<SpecialObjectAttributes>();
+            for (int i = 0; i < PingRowCards.Length; i++)
+            {
+                h.Teleport(start + right * ((i - (PingRowCards.Length - 1) / 2f) * PingRowSpread) + Vector3.up * PingRowLift);
+                yield return h.Wait(SettleSeconds);
+                SpecialObjectAttributes spawned = null;
+                yield return DrifterBag.Spawn(h, PingRowCards[i], found => spawned = found);
+                if (!spawned) throw h.Fail($"{PingRowCards[i]} spawned nothing");
+                h.OnCleanup(() => DrifterBag.Discard(spawned));
+                // The spawn finds whichever new part the bag takes first; the whole object's attributes are on its root.
+                GameObject root = spawned.transform.root.gameObject;
+                SpecialObjectAttributes whole = root.GetComponent<SpecialObjectAttributes>();
+                if (!whole) whole = spawned;
+                row.Add(root);
+                wholes.Add(whole);
+            }
+            h.Teleport(start - forward * PingRowBack + Vector3.up * PingRowLift);
+            yield return h.Wait(SettleSeconds);
+            Vector3 middle = row[row.Count / 2].transform.position;
+            yield return h.AimAt(middle + Vector3.up * PingRowAimHeight);
+
+            PingerController pinger = player.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            SpecialObjectAttributes multishop = wholes[1];
+            yield return h.Until(() => multishop.childSpecialObjectAttributes.Count > 0,
+                () => $"terminals linked to {row[1].name}", SettleSeconds * 10f);
+            GameObject terminalTarget = multishop.childSpecialObjectAttributes[0].gameObject;
+            foreach ((string label, GameObject target) in new[] { ("ping_printer", row[0]), ("ping_multishop", terminalTarget) })
+            {
+                // The ping names the shop's item, so wait for it (pinging before then throws in other mods' hooks).
+                ShopTerminalBehavior terminal = target.GetComponent<ShopTerminalBehavior>();
+                yield return h.Until(() => !terminal || terminal.CurrentPickup().pickupIndex.isValid,
+                    () => $"an item in {target.name}", SettleSeconds * 10f);
+                pinger.SetCurrentPing(new PingerController.PingInfo
+                {
+                    active = true, origin = target.transform.position, normal = Vector3.up,
+                    targetNetworkIdentity = target.GetComponent<UnityEngine.Networking.NetworkIdentity>(),
+                });
+                yield return h.Wait(SettleSeconds);
+                yield return h.Screenshot(label);
+            }
+            pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+
+            foreach (GameObject target in row)
+            {
+                ChestRevealer.RevealedObject.RevealObject(target, PingRowRevealSeconds);
+            }
+            yield return h.Wait(SettleSeconds);
+            yield return h.Screenshot("radar_row");
+        }
+
         private static IEnumerator AllyWorldMarkers(Harness h)
         {
             yield return TurnInto(h, GameNames.Commando);

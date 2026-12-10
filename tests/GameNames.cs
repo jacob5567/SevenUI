@@ -36,6 +36,7 @@ namespace SevenUI.Tests
         public const string Printer = "iscDuplicator";
         public const string BrokenDrone = "iscBrokenDrone1";
         public const string Barrel = "iscBarrel1";
+        public const string EquipmentBarrel = "iscEquipmentBarrel";
         public const string ShrineOfChance = "iscShrineChance";
         public const string GunnerDroneBody = "Drone1Body";
         public const string ToughMonster = "BeetleQueen";
