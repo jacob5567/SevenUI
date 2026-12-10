@@ -614,9 +614,9 @@ namespace SevenUI.Tests
         }
 
         // Operator's (DroneTech in code) display hangs in the utility area, which grows with the slots, and is then
-        // shrunk back to the size the game draws it at. With SevenUI's look its slots keep their place over the row as
-        // in the game's (the gap above the row's top and the right edge, in shares of a skill slot), keep the game's
-        // size in canvas pixels, and are on screen; applying again leaves the display, and the game's look puts back
+        // set to the size the game draws it at, SkillRow.DroneDisplayGrowth times that with OperatorQueue on. With SevenUI's look its slots keep
+        // their place over the row as in the game's (the gap above the row's top and the right edge, in shares of a
+        // skill slot), are that much wider than the game's, and are on screen; applying again leaves the display, and the game's look puts back
         // its size and place.
         public static IEnumerator ExpectDroneDisplayFitsSlots(this Harness h)
         {
@@ -640,6 +640,20 @@ namespace SevenUI.Tests
                 () => $"Operator's display over the skill row as in the game's look ({styled?.Problem(vanilla.Value)}); " +
                       $"game's look {vanilla.Value.Text()}, SevenUI {styled?.Text() ?? "none"}, display at " +
                       $"{(styled != null ? ObjectPath(styled.Value.Display) : "none")} {h.Diagnosis()}");
+            // OperatorQueue off: the game's size, still over the row; then back on, grown again.
+            bool queueSetting = settings.OperatorQueue.Value;
+            foreach (bool queue in new[] { !queueSetting, queueSetting })
+            {
+                h.SetConfig(settings.OperatorQueue, queue);
+                yield return h.Until(
+                    () =>
+                    {
+                        styled = DroneDisplayPlace(h);
+                        return styled != null && styled.Value.Problem(vanilla.Value) == null;
+                    },
+                    () => $"Operator's display with OperatorQueue {(queue ? "on" : "off")} ({styled?.Problem(vanilla.Value)}); " +
+                          $"game's look {vanilla.Value.Text()}, SevenUI {styled?.Text() ?? "none"} {h.Diagnosis()}");
+            }
             yield return h.Wait(SevenUIChecks.LookSwitchSeconds);
             DroneDisplay? again = DroneDisplayPlace(h);
             if (again == null || again.Value.Scale != styled.Value.Scale || again.Value.Position != styled.Value.Position)
@@ -679,10 +693,12 @@ namespace SevenUI.Tests
                 $"slots {BoxText(Slots)}, widest {Widest:F1} in the plane, gap over the row {Gap:F2} slots, right edge {Right:F2} slots " +
                 $"right of the row's";
 
-            // Null when this display (SevenUI's look) is over the row as the game's is, at the game's size and on screen.
+            // Null when this display (SevenUI's look) is over the row as the game's is, at the game's size (grown by
+            // SkillRow.DroneDisplayGrowth with OperatorQueue on) and on screen.
             public string Problem(DroneDisplay game)
             {
-                if (Mathf.Abs(Widest - game.Widest) > DroneSizeTolerance) return "widest slot's size";
+                float growth = SevenUIPlugin.Settings.OperatorQueue.Value ? SkillRow.DroneDisplayGrowth : 1f;
+                if (Mathf.Abs(Widest - game.Widest * growth) > DroneSizeTolerance) return "widest slot's size";
                 if (Mathf.Abs(Gap - game.Gap) > DroneGapTolerance || Gap < -DroneGapTolerance) return "gap over the row";
                 if (Mathf.Abs(Right - game.Right) > DroneRightTolerance) return "right edge";
                 if (Slots.xMin < Screen.xMin || Slots.yMin < Screen.yMin || Slots.xMax > Screen.xMax || Slots.yMax > Screen.yMax)

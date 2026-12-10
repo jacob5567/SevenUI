@@ -123,6 +123,8 @@ namespace SevenUI
                 SevenUIPlugin.Settings.ShowHealthRegen,
                 SevenUIPlugin.Settings.DrifterBagIcons,
                 SevenUIPlugin.Settings.DrifterBagPanel,
+                // Operator's display is sized with the skill row, larger with this on.
+                SevenUIPlugin.Settings.OperatorQueue,
             };
             foreach (ConfigEntry<bool> setting in watched)
             {

@@ -127,8 +127,8 @@ namespace SevenUI
                 "Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone " +
                 "Parts, Box of Dynamite). Off shows the game's. Only with FlatPanels on.");
             OperatorQueue = config.Bind("Icons", "OperatorQueue", true,
-                "Show Operator's queue of drones in SevenUI's colors, with SevenUI's icon for each drone's kind (combat, " +
-                "healing, utility). Off shows the game's. Only with FlatPanels on.");
+                "Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's " +
+                "kind (combat, healing, utility). Off shows the game's. Only with FlatPanels on.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,
