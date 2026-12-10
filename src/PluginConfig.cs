@@ -50,7 +50,8 @@ namespace SevenUI
                 "game's outlined font. Languages the game draws in Noto Sans keep it.");
             BarlowCosts = config.Bind("Text", "BarlowCosts", true,
                 "Draw the cost floating over chests, shrines and other paid objects in Barlow Condensed Bold instead of " +
-                "the game's font, flat with a hard drop shadow in place of the game's glow. Its color stays the game's.");
+                "the game's font, flat with a hard drop shadow in place of the game's glow, and with SevenUI's lunar coin. Its " +
+                "color stays the game's.");
             FlatPanels = config.Bind("Panels", "FlatPanels", true,
                 "Draw the HUD flat: facing the screen squarely instead of leaning in, with flat translucent panels, flat " +
                 "bars and slots, and the health numbers as text. Off brings back the game's look.");

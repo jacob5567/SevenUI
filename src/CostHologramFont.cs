@@ -23,6 +23,8 @@ namespace SevenUI
         private static Material originalMaterial;
         private static TMP_FontAsset barlow;
         private static Material barlowMaterial;
+        private static TMP_SpriteAsset originalSprites;
+        private static TMP_SpriteAsset coinSprites;
         private static bool loadFailed;
         private static bool applied;
 
@@ -63,13 +65,16 @@ namespace SevenUI
             // Barlow's atlas lands outside each letter's box and fills it (a pale box behind a thin "1"); the costs
             // take it flat with a hard drop shadow instead.
             barlowMaterial = FontLibrary.HardShadow(FontLibrary.Retarget(template, barlow));
+            // SevenUI's lunar coin, as in the money row, for the coin the game writes into a Lunar Pod's or shop's cost.
+            originalSprites = prefabText.spriteAsset;
+            coinSprites = CoinSpriteAsset.For(originalSprites, barlow);
             applied = true;
             // The prefab, for copies made later, then the copies on screen. They are searched only when the setting
             // changes; the search skips the prefab asset, which (like any asset) counts as inactive.
-            SetFont(prefabText, originalFont, barlow, barlowMaterial);
+            SetFont(prefabText, originalFont, barlow, barlowMaterial, coinSprites);
             foreach (CostHologramContent content in Object.FindObjectsOfType<CostHologramContent>())
             {
-                SetFont(content.targetTextMesh, originalFont, barlow, barlowMaterial);
+                SetFont(content.targetTextMesh, originalFont, barlow, barlowMaterial, coinSprites);
             }
         }
 
@@ -77,22 +82,25 @@ namespace SevenUI
         {
             applied = false;
             if (!barlow || !originalFont) return;
-            SetFont(prefabText, barlow, originalFont, originalMaterial);
+            SetFont(prefabText, barlow, originalFont, originalMaterial, originalSprites);
             foreach (CostHologramContent content in Object.FindObjectsOfType<CostHologramContent>())
             {
-                SetFont(content.targetTextMesh, barlow, originalFont, originalMaterial);
+                SetFont(content.targetTextMesh, barlow, originalFont, originalMaterial, originalSprites);
             }
             barlow = null;
             barlowMaterial = null;
+            coinSprites = null;
         }
 
         // A text still in the font it is changed from gets the new one; setting the font resets the material, so the
-        // material is set after it.
-        private static void SetFont(TMP_Text text, TMP_FontAsset from, TMP_FontAsset to, Material material)
+        // material is set after it. The sprites are set only when there are coins to swap to, or back from.
+        private static void SetFont(TMP_Text text, TMP_FontAsset from, TMP_FontAsset to, Material material,
+            TMP_SpriteAsset sprites)
         {
             if (!text || text.font != from) return;
             text.font = to;
             if (material) text.fontSharedMaterial = material;
+            if (coinSprites && text.spriteAsset != sprites) text.spriteAsset = sprites;
         }
 
         private static bool Load()
@@ -113,7 +121,8 @@ namespace SevenUI
 
         public static void Describe(System.Text.StringBuilder output)
         {
-            output.AppendLine($"  cost holograms in Barlow: {(applied && barlow ? "yes" : "no")} " +
+            output.AppendLine($"  cost holograms in Barlow: {(applied && barlow ? "yes" : "no")}, SevenUI's lunar coin: " +
+                              $"{(applied && coinSprites ? "yes" : "no")} " +
                               $"(prefab's font {(prefabText && prefabText.font ? prefabText.font.name : "not loaded")})");
         }
     }

@@ -23,6 +23,7 @@ namespace SevenUI.Tests
         private const float PingTimeout = 3f;
         private const string PingNameFontName = "Barlow SemiBold";
         private const string CostFontName = "Barlow Condensed Bold";
+        private const string CoinSpritesName = "SevenUICoins";
         // A lunar coin cost is drawn with the coin's sprite (COST_LUNARCOIN_FORMAT), which must stay.
         private const string SpriteTag = "<sprite";
 
@@ -227,7 +228,31 @@ namespace SevenUI.Tests
             h.Log($"Lunar Pod cost \"{podCost.text}\" in {podCost.font.name}, {podCost.fontSharedMaterial.name}");
             flat = CostMaterialProblem(podCost);
             if (flat != null) throw h.Fail($"the Lunar Pod's cost {flat}");
+            // SevenUI's coin, as in the money row, at the game's coin's place: the text draws it from SevenUI's sprites,
+            // which hold the coin itself (not only fall back to the game's). TMP leaves textInfo.spriteCount at 0 for
+            // this text, so the sprite is found among its characters.
+            yield return h.Until(() => podCost && podCost.spriteAsset && podCost.spriteAsset.name == CoinSpritesName,
+                () => $"the Lunar Pod's cost draws its coin from {(podCost && podCost.spriteAsset ? podCost.spriteAsset.name : "the default sprites")}, " +
+                      $"not {CoinSpritesName}", PingTimeout);
+            TMP_SpriteAsset holder = TMP_SpriteAsset.SearchForSpriteByHashCode(podCost.spriteAsset,
+                TMP_TextUtilities.GetSimpleHashCode("LunarCoin"), true, out int coinIndex);
+            if (holder != podCost.spriteAsset) throw h.Fail($"the Lunar Pod's coin comes from {(holder ? holder.name : "nowhere")}, not {CoinSpritesName}");
+            podCost.ForceMeshUpdate();
+            bool drawsCoin = false;
+            for (int i = 0; i < podCost.textInfo.characterCount; i++)
+            {
+                if (podCost.textInfo.characterInfo[i].elementType == TMP_TextElementType.Sprite) drawsCoin = true;
+            }
+            if (!drawsCoin) throw h.Fail($"the Lunar Pod's cost \"{podCost.text}\" draws no coin");
             yield return h.Screenshot("cost_barlow");
+
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, false);
+            yield return h.Until(() => podCost && podCost.font.name.StartsWith(GameNames.GameFontPrefix) &&
+                                       (!podCost.spriteAsset || podCost.spriteAsset.name != CoinSpritesName),
+                () => $"the Lunar Pod's cost back in the game's font and coin with BarlowCosts off, not " +
+                      $"{(podCost ? $"{podCost.font.name}, sprites {(podCost.spriteAsset ? podCost.spriteAsset.name : "default")}" : "gone")}",
+                PingTimeout);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
         }
 
         // What makes a cost's material differ from the design's flat letters with a hard drop shadow (the hologram's
