@@ -465,7 +465,8 @@ namespace SevenUI.Tests
         }
 
         // The teleporter's marker, shown once the teleporter is found (made active here as discovery does), shows the
-        // teleporter all in white, still tinted by the game by its charge state; the game's icon with PingIcons off.
+        // teleporter all in white, still tinted by the game by its charge state, with a drop shadow under it and its dot;
+        // the game's icon with PingIcons off.
         private static IEnumerator Teleporter(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -501,6 +502,11 @@ namespace SevenUI.Tests
                 throw h.Fail($"the red dot over the teleporter marker, not {(dot && dot.sprite ? dot.sprite.name : "none")}");
             }
             if (dot.color != Color.white) throw h.Fail($"the teleporter marker's dot is tinted {dot.color}");
+            if (!ObjectIcons.HasShadow(renderer.sprite.texture) || !ObjectIcons.HasShadow(dot.sprite.texture))
+            {
+                throw h.Fail($"the teleporter marker ({renderer.sprite.texture.name}) or its dot ({dot.sprite.texture.name}) " +
+                             "has no drop shadow");
+            }
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
                 () => $"the game's icon on the teleporter marker with PingIcons off, not {renderer.sprite.name}", IconTimeout);
@@ -642,8 +648,8 @@ namespace SevenUI.Tests
             return null;
         }
 
-        // A ping of the ground shows the pin at the game's marker's size and place, in the marker's own color. With
-        // GroundPingPin off, the game's running figure in its color.
+        // A ping of the ground shows the pin, with its drop shadow, at the game's marker's size and place, in the
+        // marker's own color. With GroundPingPin off, the game's running figure in its color.
         private static IEnumerator GroundPing(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
@@ -664,6 +670,7 @@ namespace SevenUI.Tests
                       h.Diagnosis(), IconTimeout);
             Sprite pin = renderer.sprite;
             Color pinColor = renderer.color;
+            if (!ObjectIcons.HasShadow(pin.texture)) throw h.Fail($"the pin ({pin.texture.name}) has no drop shadow");
 
             h.SetConfig(SevenUIPlugin.Settings.GroundPingPin, false);
             yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),

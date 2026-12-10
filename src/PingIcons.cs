@@ -154,10 +154,10 @@ namespace SevenUI
             Vector2 pivot = pin ? ObjectIcons.PivotOf(original) : new Vector2(0.5f, 0.5f);
             swap = new Swap
             {
-                // An object's icon has a hard drop shadow so its thin lines hold up on a bright sky; the teleporter's
-                // marker and the pin, tinted by the game like its own markers, keep their plain look.
+                // Every icon has a hard drop shadow so its thin lines hold up on a bright sky. The game's tint on the
+                // teleporter's marker and the pin multiplies the shadow's black, so it stays black under their color.
                 Target = target, Original = original,
-                Icon = ObjectIcons.IconSprite(keepTint ? key : ObjectIcons.Shadowed(key), width, pivot),
+                Icon = ObjectIcons.IconSprite(ObjectIcons.Shadowed(key), width, pivot),
                 OriginalColor = renderer.color, KeepTint = keepTint,
             };
             swaps[renderer] = swap;
@@ -171,7 +171,7 @@ namespace SevenUI
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
             // The pin, all one color, keeps the ping's tint like the game's own marker.
             if (!swap.KeepTint) renderer.color = Color.white;
-            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(TeleporterDotIcon, width));
+            if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(ObjectIcons.Shadowed(TeleporterDotIcon), width));
         }
 
         // A sprite drawn just over the renderer's, at the same place and size, in its own (white) color.
