@@ -68,6 +68,9 @@ namespace SevenUI.Tests
             yield return new Suite("looks", true, LooksScenarios.All().Concat(CorruptionLooksScenarios.All()));
             // H11's screenshots of Jacob's other mods with SevenUI; they check nothing, so only when named.
             yield return new Suite("audit", true, AuditScenarios.All());
+            // Every pingable object on many stages gets SevenUI's icon, not the question mark; visits many stages, so
+            // only when named.
+            yield return new Suite("stage_icons", true, StageIconScenarios.All());
         }
 
         // Sets the settings the scenarios assume, once, before the run's first scenario; Finish puts the user's values
