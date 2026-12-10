@@ -57,7 +57,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `BarlowFont` | true | Draw HUD text in Barlow. |
 | `MonospaceDamageNumbers` | true | Draw damage numbers in JetBrains Mono. |
 | `BarlowPingNames` | true | Draw the name and distance over each ping in Barlow with a drop shadow, as in the chat, instead of the game's outlined font. |
-| `BarlowCosts` | true | Draw the cost floating over chests, shrines and other paid objects in Barlow Condensed Bold instead of the game's font. Its color, glow and shadow stay the game's. |
+| `BarlowCosts` | true | Draw the cost floating over chests, shrines and other paid objects in Barlow Condensed Bold instead of the game's font, flat with a hard drop shadow in place of the game's glow. Its color stays the game's. |
 | `FlatPanels` | true | The flat look: panels, bars, slots, scoreboard, tooltips, pickers, countdown panels, the pause menu and dialog boxes. Off brings back the game's look. |
 | `TightMargins` | true | Keep the HUD near the screen's edges, as on SevenUI's design. Only with `FlatPanels` on. |
 | `ScoreboardBesideRunInfo` | true | Place the scoreboard near the top of the screen, beside the run info. Only with `FlatPanels` on. |

@@ -204,6 +204,8 @@ namespace SevenUI.Tests
                 () => $"the chest's cost in {CostFontName}, not {(cost && cost.font ? cost.font.name : "no cost shown")} {h.Diagnosis()}",
                 PingTimeout);
             h.Log($"chest cost \"{cost.text}\" in {cost.font.name}, {cost.fontSharedMaterial.name}");
+            string flat = CostMaterialProblem(cost);
+            if (flat != null) throw h.Fail($"the chest's cost {flat}");
 
             h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, false);
             yield return h.Until(() => cost && cost.font.name.StartsWith(GameNames.GameFontPrefix),
@@ -222,8 +224,29 @@ namespace SevenUI.Tests
                 () => $"the Lunar Pod's cost in {CostFontName} with its coin, not " +
                       $"{(podCost && podCost.font ? $"\"{podCost.text}\" in {podCost.font.name}" : "no cost shown")}",
                 PingTimeout);
-            h.Log($"Lunar Pod cost \"{podCost.text}\" in {podCost.font.name}");
+            h.Log($"Lunar Pod cost \"{podCost.text}\" in {podCost.font.name}, {podCost.fontSharedMaterial.name}");
+            flat = CostMaterialProblem(podCost);
+            if (flat != null) throw h.Fail($"the Lunar Pod's cost {flat}");
             yield return h.Screenshot("cost_barlow");
+        }
+
+        // What makes a cost's material differ from the design's flat letters with a hard drop shadow (the hologram's
+        // dilate and glow made Barlow heavy, and its glow filled each letter's box), or null.
+        private static string CostMaterialProblem(TMP_Text cost)
+        {
+            Material material = cost.fontSharedMaterial;
+            if (!material) return "has no material";
+            if (material.IsKeywordEnabled(ShaderUtilities.Keyword_Glow)) return $"still glows ({material.name})";
+            if (material.HasProperty(ShaderUtilities.ID_FaceDilate) && material.GetFloat(ShaderUtilities.ID_FaceDilate) != 0f)
+            {
+                return $"is thickened by {material.GetFloat(ShaderUtilities.ID_FaceDilate)} ({material.name})";
+            }
+            if (!material.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay)) return $"has no drop shadow ({material.name})";
+            if (material.HasProperty(ShaderUtilities.ID_UnderlayDilate) && material.GetFloat(ShaderUtilities.ID_UnderlayDilate) != 0f)
+            {
+                return $"has a grown shadow, {material.GetFloat(ShaderUtilities.ID_UnderlayDilate)} ({material.name})";
+            }
+            return null;
         }
 
         // The cost hologram over an object, once a player is near enough for its projector to show one.

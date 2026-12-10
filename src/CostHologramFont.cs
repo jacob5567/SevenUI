@@ -10,8 +10,8 @@ namespace SevenUI
     // each object's HologramProjector instantiates from one shared prefab when a player comes within its display distance
     // and destroys when they leave; the game sets its text and color (CostHologramContent.FixedUpdate) and never its
     // font. The game keeps no list of these, so the font is set on the shared prefab, which every later copy takes,
-    // and on the copies already shown when it changes; both are put back when turned off. The hologram's own material
-    // (its glow and drop shadow) is kept, retargeted to Barlow. Languages the game draws in another font keep it.
+    // and on the copies already shown when it changes; both are put back when turned off. The letters are drawn flat with a
+    // hard drop shadow (FontLibrary.HardShadow), as on the design canvas, not with the hologram's thickening and glow. Languages the game draws in another font keep it.
     internal static class CostHologramFont
     {
         // The prefab every cost hologram is made from: PurchaseInteraction.GetHologramContentPrefab and the shops' load
@@ -59,7 +59,10 @@ namespace SevenUI
             barlow = FontLibrary.CondensedBold(template);
             if (!barlow) return;
             FontLibrary.AddFallback(barlow, font);
-            barlowMaterial = FontLibrary.Retarget(template, barlow);
+            // The hologram's material thickens the letters and adds a glow ring sized for the game's font, which on
+            // Barlow's atlas lands outside each letter's box and fills it (a pale box behind a thin "1"); the costs
+            // take it flat with a hard drop shadow instead.
+            barlowMaterial = FontLibrary.HardShadow(FontLibrary.Retarget(template, barlow));
             applied = true;
             // The prefab, for copies made later, then the copies on screen. They are searched only when the setting
             // changes; the search skips the prefab asset, which (like any asset) counts as inactive.
