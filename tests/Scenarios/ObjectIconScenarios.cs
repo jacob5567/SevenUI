@@ -108,6 +108,8 @@ namespace SevenUI.Tests
             ("TripleDroneShopTerminal(Clone)", "drone"),
             ("FrogInteractable", "frog"),
             ("NewtStatue (1)", "newt"),
+            ("GLPressurePlate 3", "plate"),
+            ("Access Codes Node 1", "node"),
             ("NewtStatueWaterfall", "newt"),
             ("NewtStatueCaveWall", "newt"),
             ("NewtStatueShipParts", "newt"),

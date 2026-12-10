@@ -272,7 +272,8 @@ namespace SevenUI
 
         // The prefab's name: Unity names a spawned copy "<prefab>(Clone)", and a stage's own copies placed in the
         // editor are often "<prefab> (1)", "<prefab> (2)"... (e.g. "ShrineCombatCollective (1)", which would otherwise
-        // miss its exact name and fall to the ShrineCombat prefix).
+        // miss its exact name and fall to the ShrineCombat prefix), or "<prefab> 3" ("GLPressurePlate 3",
+        // "Access Codes Node 1").
         public static string PrefabName(string name)
         {
             if (name.EndsWith(CloneSuffix, StringComparison.Ordinal)) name = name.Substring(0, name.Length - CloneSuffix.Length);
@@ -281,14 +282,19 @@ namespace SevenUI
 
         private static string StripCopyNumber(string name)
         {
-            if (name.Length < 4 || name[name.Length - 1] != ')') return name;
-            int open = name.LastIndexOf(" (", StringComparison.Ordinal);
-            if (open <= 0 || open + 2 >= name.Length - 1) return name;
-            for (int i = open + 2; i < name.Length - 1; i++)
+            bool parens = name.EndsWith(")", StringComparison.Ordinal);
+            int last = parens ? name.Length - 2 : name.Length - 1;
+            int first = last;
+            while (first >= 0 && char.IsDigit(name[first])) first--;
+            // first is now the character before the digits: "(" after a space, or the space itself.
+            if (first == last) return name;
+            if (parens)
             {
-                if (!char.IsDigit(name[i])) return name;
+                if (first < 1 || name[first] != '(') return name;
+                first--;
             }
-            return name.Substring(0, open);
+            if (first <= 0 || name[first] != ' ') return name;
+            return name.Substring(0, first);
         }
 
         // A game sprite's pivot, 0 to 1 across it; the middle for none.
