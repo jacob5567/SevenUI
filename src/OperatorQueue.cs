@@ -10,7 +10,8 @@ namespace SevenUI
     // Restyles Operator's (DroneTech in code) queue of drones over the utility skill, as agreed on the design canvas:
     // each slot a rounded cell washed with its drone kind's color (combat, healing, utility, or gray while the drone
     // isn't ready), no outline, and SevenUI's line icon for the kind at the slot's right, nearly as tall as the slot,
-    // with the drone's portrait at its left.
+    // with the drone's portrait at its left. An accent bar left of the first slot marks the selected drone in place of
+    // the game's pointer.
     // The game fills the slots (DroneTechSurvivorUIController.FillSecondaryQueue) only when its list of drones changes,
     // so each frame the slots' state is worked out from the same lists the game fills them from (DroneTechController's
     // DroneQueue, the ready drones in order, then the rest of AllDrones) and a slot is written only where it differs.
@@ -55,6 +56,8 @@ namespace SevenUI
             // "Background" in the others.
             public Image NoDrone;
             public Image Pointer;
+            // SevenUI's marker for the selected drone, in place of the pointer: an accent bar left of the cell.
+            public Image Marker;
             public RectValues TypeRect;
             public RectValues PortraitRect;
             public Vector2 ContentPosition;
@@ -92,6 +95,11 @@ namespace SevenUI
         // FlatSprite.Rounded's corners are RoundedRadius sprite pixels, which the image draws at its pixels per unit
         // (the sprite's over the canvas's reference) times its multiplier.
         private const float CornerRadius = 3f;
+        // The selected drone's marker (UpdateMarker), in the same canvas units.
+        public const string MarkerName = "SevenUIDroneMarker";
+        private const float MarkerWidth = 1.4f;
+        private const float MarkerGap = 1.4f;
+        private const float MarkerInset = 1.6f;
         // A canvas scaler's default, for an image not yet under a canvas.
         private const float DefaultReferencePixelsPerUnit = 100f;
         // The wash: the kind's color this far over SevenUI's item slot gray, the skill slots' color, mostly opaque so
@@ -307,7 +315,8 @@ namespace SevenUI
             }
             if (slot.Pointer)
             {
-                SetColor(slot.Pointer, Palette.Accent);
+                SetColor(slot.Pointer, Color.clear);
+                UpdateMarker(slot, state != SlotState.Empty);
             }
             if (state == SlotState.Empty)
             {
@@ -345,6 +354,11 @@ namespace SevenUI
             if (slot.Pointer)
             {
                 slot.Pointer.color = slot.PointerColor;
+            }
+            if (slot.Marker)
+            {
+                Object.Destroy(slot.Marker.gameObject);
+                slot.Marker = null;
             }
             if (!ui || drone == null)
             {
@@ -412,6 +426,56 @@ namespace SevenUI
             // Corners: bottom left, top left, top right, bottom right.
             return Rect.MinMaxRect((ScreenCorners[0].x + ScreenCorners[1].x) / 2f, (ScreenCorners[0].y + ScreenCorners[3].y) / 2f,
                 (ScreenCorners[2].x + ScreenCorners[3].x) / 2f, (ScreenCorners[1].y + ScreenCorners[2].y) / 2f);
+        }
+
+        // The bar marking the selected drone (the first slot's, where the game draws its pointer), as on the design
+        // canvas: in canvas units of the cell's 24, MarkerWidth wide and MarkerGap left of the cell, MarkerInset short of
+        // its top and bottom, with round ends. It hangs beside the cell from the slot, as the cell masks its children.
+        private static void UpdateMarker(Slot slot, bool shown)
+        {
+            RectTransform cell = slot.Content.rectTransform;
+            RectTransform parent = cell.parent as RectTransform;
+            if (!parent) return;
+            if (!slot.Marker)
+            {
+                RectTransform rect = UiFactory.NewObject(MarkerName, parent);
+                rect.anchorMin = rect.anchorMax = parent.pivot;
+                rect.pivot = new Vector2(0.5f, 0.5f);
+                Image image = rect.gameObject.AddComponent<Image>();
+                image.sprite = FlatSprite.Rounded;
+                image.type = Image.Type.Sliced;
+                image.color = Palette.Accent;
+                image.raycastTarget = false;
+                slot.Marker = image;
+            }
+            if (slot.Marker.gameObject.activeSelf != shown)
+            {
+                slot.Marker.gameObject.SetActive(shown);
+            }
+            if (!shown) return;
+            cell.GetWorldCorners(Corners);
+            Vector3 bottomLeft = parent.InverseTransformPoint(Corners[0]);
+            Vector3 topLeft = parent.InverseTransformPoint(Corners[1]);
+            float unit = (topLeft.y - bottomLeft.y) / CanvasSlotHeight;
+            if (unit <= 0f) return;
+            float width = MarkerWidth * unit;
+            SetRect(slot.Marker.rectTransform,
+                new Vector2(bottomLeft.x - (MarkerGap + MarkerWidth / 2f) * unit, (bottomLeft.y + topLeft.y) / 2f),
+                new Vector2(width, (CanvasSlotHeight - 2f * MarkerInset) * unit));
+            float multiplier = RoundedMultiplier(slot.Marker, width / 2f);
+            if (!Mathf.Approximately(slot.Marker.pixelsPerUnitMultiplier, multiplier))
+            {
+                slot.Marker.pixelsPerUnitMultiplier = multiplier;
+            }
+        }
+
+        // The multiplier that draws FlatSprite.Rounded's corners at a radius, in the image's own units.
+        private static float RoundedMultiplier(Image image, float radius)
+        {
+            Canvas canvas = image.canvas;
+            float reference = canvas ? canvas.referencePixelsPerUnit : DefaultReferencePixelsPerUnit;
+            float pixelsPerUnit = FlatSprite.Rounded.pixelsPerUnit / reference;
+            return radius > 0f ? FlatSprite.RoundedRadius / (radius * pixelsPerUnit) : 1f;
         }
 
         private static float CornerMultiplier(Image image)

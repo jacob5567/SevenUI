@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using ModTestRunner;
 using RoR2;
 using RoR2.UI;
@@ -870,9 +871,13 @@ namespace SevenUI.Tests
                     {
                         return $"{name}'s right edge is at screen x {right:F1}, not slot 1's {firstRight.Value:F1}";
                     }
+                    string marker = MarkerProblem(slotTransform, content, i == 0);
+                    if (marker != null) return $"{name} {marker}";
                     continue;
                 }
                 if (content.sprite == FlatSprite.Rounded) return $"{name}'s cell is still SevenUI's rounded one";
+                Transform leftMarker = slotTransform.Find(SevenUI.OperatorQueue.MarkerName);
+                if (leftMarker && leftMarker.gameObject.activeInHierarchy) return $"{name} still shows SevenUI's marker";
                 if (!ready)
                 {
                     if (type.gameObject.activeSelf) return $"{name} shows an icon, which the game hides for a drone not ready";
@@ -894,6 +899,31 @@ namespace SevenUI.Tests
                 {
                     return $"the gap over slot {i} is {upper:F1} pixels and over slot {i - 1} {lower:F1}, not one gap";
                 }
+            }
+            return null;
+        }
+
+        // The selected drone's marker (the first slot only, where the game draws its pointer): an accent bar, shown,
+        // left of the cell on screen and centered on it within a pixel, with the game's pointer hidden. Null when so.
+        private static string MarkerProblem(Transform slot, Image cell, bool selected)
+        {
+            Transform found = slot.Find(SevenUI.OperatorQueue.MarkerName);
+            Image marker = found ? found.GetComponent<Image>() : null;
+            if (!selected) return marker && marker.gameObject.activeInHierarchy ? "shows the selected drone's marker" : null;
+            if (!marker || !marker.gameObject.activeInHierarchy) return "shows no marker for the selected drone";
+            if (!Close(marker.color, Palette.Accent)) return $"has its marker in {marker.color}, not the accent";
+            Transform pointer = slot.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == "Pointer");
+            Image pointerImage = pointer ? pointer.GetComponent<Image>() : null;
+            if (pointerImage && pointerImage.color.a > 0f) return $"still shows the game's pointer, {pointerImage.color}";
+            ScreenRight(cell);
+            float cellLeft = (OperatorScreenCorners[0].x + OperatorScreenCorners[1].x) / 2f;
+            float cellMiddle = (OperatorScreenCorners[0].y + OperatorScreenCorners[1].y) / 2f;
+            float markerRight = ScreenRight(marker);
+            float markerMiddle = (OperatorScreenCorners[0].y + OperatorScreenCorners[1].y) / 2f;
+            if (markerRight >= cellLeft) return $"has its marker reaching x {markerRight:F1}, not left of the cell at {cellLeft:F1}";
+            if (Mathf.Abs(markerMiddle - cellMiddle) > OperatorAlignPixels)
+            {
+                return $"has its marker's middle at y {markerMiddle:F1}, not the cell's {cellMiddle:F1}";
             }
             return null;
         }
