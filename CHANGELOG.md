@@ -1,3 +1,15 @@
+## 1.13.0
+
+- Operator's drone queue is restyled: 25% larger, each drone in a rounded slot washed with its kind's color (combat red, healing green, utility purple, gray while not ready) with SevenUI's icon for the kind, and an accent bar beside the drone your next command sends. The new `OperatorQueue` setting turns it off.
+- A drone with an upgrade (Drone Upgrade Station, Spare Drone Parts, Box of Dynamite) shows SevenUI's flat arrow on its ally card, matching the dead ally's red X. The new `DroneUpgradeMark` setting turns it off.
+- The costs floating over chests, shrines and other paid objects use Barlow Condensed Bold, flat with a hard drop shadow, with SevenUI's lunar coin. The new `BarlowCosts` setting turns it off.
+- A printer's icon shows the tier of item it takes, and a dropped item's bag shows its tier, with an hourglass if the item is temporary or the ethereal mark if it is ethereal. A dropped lunar coin has its own icon.
+- Icons on pings, the Radar Scanner's markers, the teleporter's marker and the ground ping's pin have a hard drop shadow, so their thin lines show against a bright sky.
+- With ColoredPingChat installed, pings of printers and the multishop's terminals no longer show a yellow icon; they are drawn like every other ping.
+- The multishop's and barrels' icons are lighter: the multishop's is see-through between its terminals, and both barrels are drawn smaller.
+- Newt altars, pressure plates, Access Codes nodes and the triple drone shop's terminals show their own icons on pings instead of the question mark.
+- The ground ping's map pin no longer has a ring under it.
+
 ## 1.12.0
 
 - Objects have their own icons: one per kind (a chest, each shrine, a drone, a printer, a portal...) on pings, the Radar Scanner's markers, the teleporter's marker, Drifter's bag display and the inspect panel under the scoreboard, in place of the game's few shared icons. Anything without its own icon shows SevenUI's question mark, as do allies without a portrait. A new `RadarGameKinds` setting keeps the radar's markers to the game's own kinds of object.
