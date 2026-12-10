@@ -121,6 +121,7 @@ namespace SevenUI.Tests
             yield return Shot("drifter_bag_slams", DrifterBagSlams);
             yield return Shot("ally_world_markers", AllyWorldMarkers);
             yield return Shot("ping_icon_fixes", PingIconFixes);
+            yield return Shot("feature_icons", FeatureIcons);
             // Starts the teleporter, which changes the stage, so it goes last.
             yield return new Scenario(2, "boss_bar", Stages.TitanicPlains, BossBar);
         }
@@ -373,6 +374,13 @@ namespace SevenUI.Tests
         private const float PingRowLift = 1f;
         private const float PingRowAimHeight = 1.5f;
         private const float PingRowRevealSeconds = 30f;
+        // OpenGround's checks: the eye height looked along, how far ahead must be clear, how far above and below each
+        // spot the ground is looked for, how far it may rise or fall, and how many directions are tried.
+        private const float PingRowEyeHeight = 1.6f;
+        private const float PingRowClear = 16f;
+        private const float PingRowProbe = 4f;
+        private const float PingRowMaxRise = 2f;
+        private const int PingRowDirections = 16;
 
         // Pings of a printer and of a multishop terminal (white, not ColoredPingChat's yellow), then Radar Scanner markers
         // over a row of a printer, a multishop, a chest, a barrel and an equipment barrel (the barrels drawn smaller than
@@ -383,7 +391,8 @@ namespace SevenUI.Tests
             h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
             CharacterBody player = Harness.LocalBody;
             Vector3 start = player.footPosition;
-            Vector3 forward = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
+            Vector3 forward = OpenGround(start);
+            yield return h.AimAt(start + forward * PingRowBack + Vector3.up * PingRowEyeHeight);
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             List<GameObject> row = new List<GameObject>();
             List<SpecialObjectAttributes> wholes = new List<SpecialObjectAttributes>();
@@ -438,6 +447,113 @@ namespace SevenUI.Tests
             }
             yield return h.Wait(SettleSeconds);
             yield return h.Screenshot("radar_row");
+        }
+
+        // The printers, by the tier each takes, and two paid objects for the cost font (a chest's money, a lunar pod's
+        // coins), shot by FeatureIcons.
+        private static readonly string[] FeatureRowCards =
+        {
+            GameNames.Printer, GameNames.Printer + "Large", GameNames.Printer + "Military", GameNames.Printer + "Wild",
+            GameNames.SmallChest, GameNames.LunarPod,
+        };
+        // Dropped items shot by FeatureIcons: one per tier (white, green, red, boss, lunar), then a temporary and an
+        // ethereal copy of a white item, then a lunar coin.
+        private static readonly string[] FeatureTierItems = { GameNames.Syringe, "Feather", "Behemoth", GameNames.Knurl, "LunarDagger" };
+        private const float FeatureItemSpread = 1.6f;
+
+        // The new icons in the world, for checking by eye: Radar Scanner markers over the four printers (each with the
+        // square of the tier it takes), a chest and a lunar pod (their costs in Barlow with SevenUI's coin), then over a
+        // row of dropped items (the bag's gem in each tier, the temporary hourglass, the ethereal mark, the lunar coin).
+        private static IEnumerator FeatureIcons(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.RadarGameKinds, false);
+            h.SetConfig(SevenUIPlugin.Settings.BarlowCosts, true);
+            CharacterBody player = Harness.LocalBody;
+            Vector3 start = player.footPosition;
+            Vector3 forward = OpenGround(start);
+            yield return h.AimAt(start + forward * PingRowBack + Vector3.up * PingRowEyeHeight);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+
+            List<SpecialObjectAttributes> objects = new List<SpecialObjectAttributes>();
+            for (int i = 0; i < FeatureRowCards.Length; i++)
+            {
+                h.Teleport(RowSlot(start, right, i, FeatureRowCards.Length, PingRowSpread));
+                yield return h.Wait(SettleSeconds);
+                SpecialObjectAttributes spawned = null;
+                yield return DrifterBag.Spawn(h, FeatureRowCards[i], found => spawned = found);
+                if (!spawned) throw h.Fail($"{FeatureRowCards[i]} spawned nothing");
+                h.OnCleanup(() => DrifterBag.Discard(spawned));
+                objects.Add(spawned);
+            }
+            yield return ShootRow(h, start, forward, objects.Select(o => o.transform.root.gameObject).ToList(), "printers_and_costs");
+            foreach (SpecialObjectAttributes spawned in objects)
+            {
+                DrifterBag.Discard(spawned);
+            }
+
+            PickupIndex white = PickupCatalog.FindPickupIndex(ItemCatalog.FindItemIndex(GameNames.Syringe));
+            List<UniquePickup> pickups = FeatureTierItems
+                .Select(name => new UniquePickup(PickupCatalog.FindPickupIndex(ItemCatalog.FindItemIndex(name)))).ToList();
+            pickups.Add(new UniquePickup(white) { decayValue = 1f });
+            pickups.Add(new UniquePickup(white) { isRental = true });
+            pickups.Add(new UniquePickup(PickupCatalog.FindPickupIndex(RoR2Content.MiscPickups.LunarCoin.miscPickupIndex)));
+            List<GameObject> drops = new List<GameObject>();
+            for (int i = 0; i < pickups.Count; i++)
+            {
+                h.Teleport(RowSlot(start, right, i, pickups.Count, FeatureItemSpread));
+                yield return h.Wait(SettleSeconds);
+                GenericPickupController pickup = h.SpawnPickup(GameNames.Syringe);
+                pickup.Network_pickupState = pickups[i];
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                drops.Add(pickup.gameObject);
+            }
+            yield return ShootRow(h, start, forward, drops, "dropped_items");
+        }
+
+        // A direction, of a few around the player, with open and roughly level ground ahead for the rows and nothing in
+        // the way of the view back over them; the player's own if none is.
+        private static Vector3 OpenGround(Vector3 start)
+        {
+            Vector3 own = Vector3.ProjectOnPlane(Harness.LocalBody.transform.forward, Vector3.up).normalized;
+            Vector3 eye = start + Vector3.up * PingRowEyeHeight;
+            for (int step = 0; step < PingRowDirections; step++)
+            {
+                Vector3 forward = Quaternion.AngleAxis(step * 360f / PingRowDirections, Vector3.up) * own;
+                if (Physics.Linecast(eye - forward * PingRowBack, eye + forward * PingRowClear, LayerIndex.world.mask)) continue;
+                bool level = true;
+                foreach (float distance in new[] { -PingRowBack, PingRowClear / 2f, PingRowClear })
+                {
+                    Vector3 spot = start + forward * distance;
+                    level &= Physics.Raycast(spot + Vector3.up * PingRowProbe, Vector3.down, out RaycastHit hit,
+                                 PingRowProbe * 2f, LayerIndex.world.mask) && Mathf.Abs(hit.point.y - start.y) < PingRowMaxRise;
+                }
+                if (level) return forward;
+            }
+            return own;
+        }
+
+        // Where the player stands to spawn the i-th of a row of count, this far apart, centered on start.
+        private static Vector3 RowSlot(Vector3 start, Vector3 right, int i, int count, float spread) =>
+            start + right * ((i - (count - 1) / 2f) * spread) + Vector3.up * PingRowLift;
+
+        // Steps back from the row, turns the Radar Scanner's markers on over it and shoots it.
+        private static IEnumerator ShootRow(Harness h, Vector3 start, Vector3 forward, List<GameObject> row, string label)
+        {
+            h.Teleport(start - forward * PingRowBack + Vector3.up * PingRowLift);
+            yield return h.Wait(SettleSeconds);
+            Vector3 middle = Vector3.zero;
+            foreach (GameObject target in row)
+            {
+                middle += target.transform.position / row.Count;
+                ChestRevealer.RevealedObject.RevealObject(target, PingRowRevealSeconds);
+            }
+            yield return h.AimAt(middle + Vector3.up * PingRowAimHeight);
+            yield return h.Wait(SettleSeconds * 2f);
+            yield return h.Screenshot(label);
         }
 
         private static IEnumerator AllyWorldMarkers(Harness h)
