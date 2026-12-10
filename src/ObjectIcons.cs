@@ -141,6 +141,9 @@ namespace SevenUI
         private static readonly (string Prefix, string Key)[] ByPrefix =
         {
             ("LockboxVoid", "encrusted"),
+            // Newt altars placed in a scene by hand carry their spot in the name (Verdant Falls: NewtStatueWaterfall,
+            // NewtStatueCaveWall, NewtStatueShipParts).
+            ("NewtStatue", "newt"),
             ("Lockbox", "lockbox"),
             ("Chest", "chest"),
             ("CategoryChest", "chest"),
@@ -215,6 +218,14 @@ namespace SevenUI
             if (name.EndsWith("DroneBroken", StringComparison.Ordinal) || name.EndsWith("DroneBrokenBody", StringComparison.Ordinal))
             {
                 return "drone";
+            }
+            // A portal altar under any other name: the newt altar opens the Bazaar's (blue) portal, the gold altar the
+            // Gilded Coast's.
+            PortalStatueBehavior statue = target.GetComponent<PortalStatueBehavior>();
+            if (statue)
+            {
+                return statue.portalType == PortalStatueBehavior.PortalType.Shop ? "newt"
+                    : statue.portalType == PortalStatueBehavior.PortalType.Goldshores ? "goldaltar" : null;
             }
             // The game's own sorting, for anything else (modded objects, objects added in an update).
             if (name.Contains("Shrine")) return "shrine";
