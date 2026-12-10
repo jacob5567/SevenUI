@@ -1393,6 +1393,8 @@ namespace SevenUI.Tests
             TMP_Text run = options.Find(PauseScreenStyler.RunLineName)?.GetComponent<TMP_Text>();
             if (!title || string.IsNullOrEmpty(title.text)) return "the pause menu has no title";
             if (!run || !run.text.Contains(difficulty)) return $"the pause menu's run line is '{(run ? run.text : "")}', without '{difficulty}'";
+            // The HUD timer's digit cells fit its own font; copied into the run line they spaced its digits unevenly.
+            if (run.text.Contains("mspace")) return $"the pause menu's run line keeps the timer's digit spacing: '{run.text}'";
             List<RectTransform> stacked = new List<RectTransform>();
             HashSet<float> widths = new HashSet<float>();
             List<RectTransform> quits = new List<RectTransform>();

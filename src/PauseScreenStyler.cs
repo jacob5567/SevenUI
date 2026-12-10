@@ -456,7 +456,9 @@ namespace SevenUI
         private void UpdateRunLine()
         {
             bool hasRun = run;
-            string time = hasRun && timer ? timer.text : null;
+            // Without the HUD timer's digit-width tags: their cells, sized for its condensed font, spaced the run line's
+            // Barlow digits unevenly. The menu pauses the clock, so the digits needn't be fixed-width here.
+            string time = hasRun && timer ? TightTimerFormat.Strip(timer.text) : null;
             string stage = hasRun && run.StageAndLevel ? run.StageAndLevel.text : null;
             string difficulty = hasRun ? run.ShownDifficulty : null;
             if (hasRun == builtRun && shownRun != null && Same(time, builtTime) && Same(stage, builtStage) && Same(difficulty, builtDifficulty)) return;
