@@ -30,6 +30,11 @@ namespace SevenUI
         private const float ShadowOffsetShare = 2f / 72f;
         private static readonly Color32 ShadowColor = new Color32(0, 0, 0, 168);
         public const string ItemIcon = "item";
+        // A dropped temporary item's bag (an hourglass in its corner) and an ethereal one's (the game's ethereal mark, a
+        // triangle onto a flat diamond), each with the tier gem; and a dropped lunar coin (Jacob, 2026-12-10).
+        public const string TempItemIcon = "item_temp";
+        public const string EtherealItemIcon = "item_ethereal";
+        public const string LunarCoinIcon = "lunarcoin";
         public const string PrinterIcon = "printer";
         // The world width of the game's outlined ping icons (chest, shrine, drone, item: 256 px at 100 px per unit).
         // Every object icon is shown this size, whatever the game's own sprite was: its barrel icon is a third of it
@@ -257,12 +262,21 @@ namespace SevenUI
         public static bool HasShadow(Texture texture) => texture && texture.name.EndsWith(ShadowTextureMark, StringComparison.Ordinal);
 
         // A dropped item's bag with its gem in the tier's color as SevenUI shows it (the pickup's base color through
-        // GameColors). The pickup is synced (GenericPickupController's pickup state is a SyncVar), and the game shows its
-        // tier in the world anyway, by its color and beam. With no pickup yet, the plain bag.
+        // GameColors), marked if the item is temporary or ethereal; a lunar coin's own icon. The pickup is synced
+        // (GenericPickupController's pickup state is a SyncVar, its decay value and rental flag included), and the game
+        // shows all of it anyway: the tier by the item's color and beam, temporary and ethereal in the ping's text. With
+        // no pickup yet, the plain bag.
         public static string PickupKey(GenericPickupController pickup)
         {
-            PickupDef def = pickup ? PickupCatalog.GetPickupDef(pickup.pickup.pickupIndex) : null;
-            return def != null ? Tinted(ItemIcon, GameColors.ToCanvas(def.baseColor)) : ItemIcon;
+            if (!pickup) return ItemIcon;
+            UniquePickup state = pickup.pickup;
+            PickupDef def = PickupCatalog.GetPickupDef(state.pickupIndex);
+            if (def == null) return ItemIcon;
+            MiscPickupDef coin = RoR2Content.MiscPickups.LunarCoin;
+            if (coin && def.miscPickupIndex == coin.miscPickupIndex) return LunarCoinIcon;
+            // The game never makes an item both temporary and ethereal (UniquePickup's own note).
+            string bag = state.isTempItem ? TempItemIcon : state.isRental ? EtherealItemIcon : ItemIcon;
+            return Tinted(bag, GameColors.ToCanvas(def.baseColor));
         }
 
         // The icon for the kind the game's marker sprite shows, or null to keep the game's sprite: an object's own ping

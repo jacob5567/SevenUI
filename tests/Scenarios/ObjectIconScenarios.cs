@@ -72,6 +72,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
             yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
+            yield return new Scenario(1, "object_icons_item_kinds", Stages.TitanicPlains, ItemKinds);
             yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
             yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
         }
@@ -1165,6 +1166,66 @@ namespace SevenUI.Tests
                     () => $"{expected} on a ping of {name}, not " +
                           $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
                 h.Log($"{name} -> {renderer.sprite.name}");
+                pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+                Object.Destroy(target);
+                yield return null;
+            }
+        }
+
+        // A ping of a dropped temporary item shows the bag with an hourglass, of an ethereal one the bag with the
+        // ethereal mark, each with the tier gem; a dropped lunar coin shows the coin. Made by setting the synced pickup
+        // state of a spawned Syringe, as the game's own drops of these carry it.
+        private static IEnumerator ItemKinds(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            PickupIndex syringe = PickupCatalog.FindPickupIndex(ItemCatalog.FindItemIndex(GameNames.Syringe));
+            MiscPickupDef coin = RoR2Content.MiscPickups.LunarCoin;
+            if (!coin) throw h.Fail("the game has no lunar coin pickup");
+            (string Kind, UniquePickup State, string Expected)[] cases =
+            {
+                ("temporary", new UniquePickup(syringe) { decayValue = 1f },
+                    ObjectIcons.Tinted(ObjectIcons.TempItemIcon, Palette.Text)),
+                ("ethereal", new UniquePickup(syringe) { isRental = true },
+                    ObjectIcons.Tinted(ObjectIcons.EtherealItemIcon, Palette.Text)),
+                ("lunar coin", new UniquePickup(PickupCatalog.FindPickupIndex(coin.miscPickupIndex)), ObjectIcons.LunarCoinIcon),
+            };
+            foreach ((string kind, UniquePickup state, string icon) in cases)
+            {
+                GenericPickupController pickup = h.SpawnPickup(GameNames.Syringe);
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                pickup.Network_pickupState = state;
+                GameObject target = pickup.gameObject;
+                NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+                if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+                try
+                {
+                    pinger.SetCurrentPing(new PingerController.PingInfo
+                    {
+                        active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+                    });
+                }
+                catch (System.NullReferenceException exception) when (exception.StackTrace.Contains("PingChat"))
+                {
+                    // ColoredPingChat's RebuildPing hook reads the pinged pickup's item sprite, which a lunar coin
+                    // hasn't, after the game has built the ping; the ping stands and SevenUI's icon is still checked.
+                    h.Log($"ColoredPingChat threw on the {kind} ping: {exception.Message}");
+                }
+                string expected = IconPrefix + icon;
+                SpriteRenderer renderer = null;
+                yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                    () => $"{expected} on a ping of a {kind} pickup, not " +
+                          $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+                if (!ObjectIcons.Texture(icon)) throw h.Fail($"the {icon} icon is missing from the DLL");
+                h.Log($"{kind} -> {renderer.sprite.name}");
+                yield return h.Screenshot("item_kind_" + kind.Replace(' ', '_'));
                 pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
                 Object.Destroy(target);
                 yield return null;
