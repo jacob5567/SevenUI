@@ -32,7 +32,7 @@ import os
 import re
 
 import cairosvg
-from PIL import Image
+from PIL import Image, ImageChops
 
 SIZE = 128
 # The drawing grid.
@@ -61,13 +61,38 @@ VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
 # A pixel counts as drawn above this alpha.
 ALPHA_THRESHOLD = 40
 STROKE = re.compile(r'stroke-width="([0-9.]+)"')
+# A fill that hides what is behind it by erasing it, so a drawing's overlapping parts (the multishop's terminals) stay
+# see-through: the parts are drawn in order, and this fill clears what came before. Its color is only a marker.
+KNOCKOUT = 'fill="#14161b"'
+ELEMENT = re.compile(r'<(?:path|circle|ellipse|rect|line|polyline|polygon)\b[^>]*/>')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "art", "objecticons")
 OUT = os.path.join(ROOT, "textures", "objecticons")
 
 
-# SIZE pixels wide; as tall as the drawing's viewBox is for its width (SIZE for the square grid).
+# SIZE pixels wide; as tall as the drawing's viewBox is for its width (SIZE for the square grid). A drawing with
+# KNOCKOUT fills is drawn part by part: each such fill erases what is drawn before it instead of painting.
 def render(svg):
+    if KNOCKOUT not in svg:
+        return render_plain(svg)
+    parts = list(ELEMENT.finditer(svg))
+    head, tail = svg[:parts[0].start()], svg[parts[-1].end():]
+    canvas = None
+    for part in parts:
+        element = part.group(0)
+        if KNOCKOUT in element:
+            if canvas is None:
+                continue
+            hole = render_plain(head + element.replace(KNOCKOUT, 'fill="#fff"') + tail).getchannel("A")
+            red, green, blue, alpha = canvas.split()
+            canvas = Image.merge("RGBA", (red, green, blue, ImageChops.multiply(alpha, ImageChops.invert(hole))))
+        else:
+            layer = render_plain(head + element + tail).convert("RGBA")
+            canvas = layer if canvas is None else Image.alpha_composite(canvas, layer)
+    return canvas
+
+
+def render_plain(svg):
     match = VIEWBOX.search(svg)
     height = round(SIZE * float(match.group(2)) / float(match.group(1))) if match else SIZE
     return Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=SIZE, output_height=height)))
