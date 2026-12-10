@@ -33,6 +33,7 @@ namespace SevenUI.Tests
         public const string LunarPod = "iscLunarChest";
         // The three-terminal shop; Drifter bags it whole.
         public const string Multishop = "iscTripleShop";
+        public const string Printer = "iscDuplicator";
         public const string BrokenDrone = "iscBrokenDrone1";
         public const string Barrel = "iscBarrel1";
         public const string ShrineOfChance = "iscShrineChance";

@@ -73,6 +73,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
             yield return new Scenario(1, "object_icons_item_tier", Stages.TitanicPlains, ItemTier);
             yield return new Scenario(1, "object_icons_item_kinds", Stages.TitanicPlains, ItemKinds);
+            yield return new Scenario(1, "object_icons_printer_ping", Stages.TitanicPlains, PrinterPing);
             yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
             yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
         }
@@ -289,6 +290,9 @@ namespace SevenUI.Tests
                 () => $"a ping of {terminal.name} {h.Diagnosis()}", IconTimeout);
             yield return h.Until(() => renderer.sprite.name == IconPrefix + TerminalIcon,
                 () => $"the {TerminalIcon} icon on the ping of {terminal.name}, not {renderer.sprite.name}", IconTimeout);
+            yield return null;
+            string look = GamePingLook(renderer);
+            if (look != null) throw h.Fail($"the ping of {terminal.name}: {look}");
             pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
 
             string problem = null;
@@ -1186,13 +1190,15 @@ namespace SevenUI.Tests
             PickupIndex syringe = PickupCatalog.FindPickupIndex(ItemCatalog.FindItemIndex(GameNames.Syringe));
             MiscPickupDef coin = RoR2Content.MiscPickups.LunarCoin;
             if (!coin) throw h.Fail("the game has no lunar coin pickup");
+            // The coin first: ColoredPingChat's hook throws on it and keeps the coin as the last pinged pickup, so every
+            // later ping of an object throws too until another item is pinged. The items after it clear that.
             (string Kind, UniquePickup State, string Expected)[] cases =
             {
+                ("lunar coin", new UniquePickup(PickupCatalog.FindPickupIndex(coin.miscPickupIndex)), ObjectIcons.LunarCoinIcon),
                 ("temporary", new UniquePickup(syringe) { decayValue = 1f },
                     ObjectIcons.Tinted(ObjectIcons.TempItemIcon, Palette.Text)),
                 ("ethereal", new UniquePickup(syringe) { isRental = true },
                     ObjectIcons.Tinted(ObjectIcons.EtherealItemIcon, Palette.Text)),
-                ("lunar coin", new UniquePickup(PickupCatalog.FindPickupIndex(coin.miscPickupIndex)), ObjectIcons.LunarCoinIcon),
             };
             foreach ((string kind, UniquePickup state, string icon) in cases)
             {
@@ -1230,6 +1236,67 @@ namespace SevenUI.Tests
                 Object.Destroy(target);
                 yield return null;
             }
+        }
+
+        // A ping of a printer shows the printer icon drawn as the game draws its pings: in the ping prefab's material
+        // and scale, untinted. Other mods restyle a shop's or printer's ping (ColoredPingChat gives it the item's icon
+        // with its own shader, which drew SevenUI's icon yellow); SevenUI's icon takes the game's look back.
+        private static IEnumerator PrinterPing(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            SpecialObjectAttributes printer = null;
+            yield return DrifterBag.Spawn(h, GameNames.Printer, found => printer = found);
+            if (!printer) throw h.Fail($"{GameNames.Printer} spawned nothing");
+            h.OnCleanup(() => DrifterBag.Discard(printer));
+            GameObject target = printer.transform.root.gameObject;
+            NetworkIdentity identity = target.GetComponent<NetworkIdentity>();
+            if (!identity) throw h.Fail($"{target.name} has no NetworkIdentity to ping");
+            // As for a multishop terminal: the ping names the printer's item, so wait for it.
+            ShopTerminalBehavior shop = target.GetComponent<ShopTerminalBehavior>();
+            yield return h.Until(() => shop && shop.CurrentPickup().pickupIndex.isValid, () => $"an item in {target.name}",
+                IconTimeout);
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = target.transform.position, normal = Vector3.up, targetNetworkIdentity = identity,
+            });
+            string expected = IconPrefix + ObjectIcons.Tinted(ObjectIcons.PrinterIcon, Palette.Text);
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = PingRenderer(target)) && renderer.sprite && renderer.sprite.name == expected,
+                () => $"{expected} on the ping of {target.name}, not " +
+                      $"{(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} {h.Diagnosis()}", IconTimeout);
+            yield return null;
+            h.Log($"printer ping: shader {renderer.sharedMaterial.shader.name}, scale {renderer.transform.localScale}, " +
+                  $"tint {renderer.color}");
+            string look = GamePingLook(renderer);
+            if (look != null) throw h.Fail($"the ping of {target.name}: {look}");
+            yield return h.Screenshot("printer_ping");
+        }
+
+        // How a ping's icon differs from the game's ping prefab's (material shader, scale) or isn't drawn untinted;
+        // null if it doesn't.
+        private static string GamePingLook(SpriteRenderer renderer)
+        {
+            GameObject prefab = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Common/PingIndicator.prefab")
+                .WaitForCompletion();
+            PingIndicator ping = prefab ? prefab.GetComponent<PingIndicator>() : null;
+            SpriteRenderer template = ping ? ping.interactablePingGameObjects[0].GetComponent<SpriteRenderer>() : null;
+            if (!template) return "the game's ping prefab has no object icon to compare with";
+            if (renderer.sharedMaterial.shader != template.sharedMaterial.shader)
+            {
+                return $"drawn with {renderer.sharedMaterial.shader.name}, not the game's {template.sharedMaterial.shader.name}";
+            }
+            if (renderer.transform.localScale != template.transform.localScale)
+            {
+                return $"scaled {renderer.transform.localScale}, not the game's {template.transform.localScale}";
+            }
+            if (renderer.color != Color.white) return $"tinted {renderer.color}";
+            return null;
         }
 
         private static SpriteRenderer PingRenderer(GameObject target)
