@@ -508,12 +508,26 @@ namespace SevenUI.Tests
 
             // As the lemurian egg's and Ultima's sometimes are, opened from a cube rather than their own interactables.
             if (!opened) throw h.Skip("the game closed the panel as it opened, from a Command cube");
-            h.Log($"{name}: SevenUI leaves {opened.name} in the game's look");
+            h.Log($"{name}: SevenUI leaves {opened.name} in the game's look; {LayoutOf(opened)}");
             string parts = string.Join(", ", opened.GetComponentsInChildren<Transform>(true)
                 .Where(part => part.name.StartsWith(SevenUIPrefix)).Select(part => part.name).Distinct());
             if (parts.Length > 0) throw h.Fail($"the unstyled panel has the mod's {parts}");
             yield return h.Wait(SettleSeconds);
             yield return h.Screenshot("game");
+        }
+
+        // Where a panel's buttons sit, for telling why PickupSource turned it down: the path from the panel to the button
+        // container, and whether it has the main panel and grid the restyle expects.
+        private static string LayoutOf(PickupPickerPanel panel)
+        {
+            List<string> path = new List<string>();
+            for (Transform part = panel.buttonContainer; part && part != panel.transform; part = part.parent)
+            {
+                path.Insert(0, part.name);
+            }
+            Transform main = panel.transform.Find(PickerPanel.MainPanelName);
+            return $"buttons at {string.Join("/", path)}, {PickerPanel.MainPanelName} {(main ? "found" : "missing")}, " +
+                   $"grid {(panel.gridlayoutGroup ? panel.gridlayoutGroup.name : "none")}";
         }
 
         // Scrolled to the bottom, the grid stays there as the panel is laid out again for a newly hovered option; laying
