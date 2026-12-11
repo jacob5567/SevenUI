@@ -77,7 +77,7 @@ namespace SevenUI
         // the item when its controller fills its options from the interactor's inventory (as the game's own taking
         // panels do, through their prefab's interaction event or, for the Solus vendor and the acolyte unlock, in
         // code), and otherwise gives it. Read only: the event's persistent calls are read, never invoked.
-        private static StackChange ChangeOf(PickupPickerPanel panel)
+        internal static StackChange ChangeOf(PickupPickerPanel panel)
         {
             string name = panel.name;
             if (name.StartsWith(DelusionPanel, StringComparison.Ordinal)) return StackChange.None;

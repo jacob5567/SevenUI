@@ -578,13 +578,13 @@ namespace SevenUI.Tests
         private const string RemoteOperationCommand = "remote_operation";
         private const int RemoteOperationMoney = 60;
 
-        private static void DescribeTree(Transform node, int depth, System.Text.StringBuilder output)
+        internal static void DescribeTree(Transform node, int depth, System.Text.StringBuilder output)
         {
             RectTransform rect = node as RectTransform;
             string components = string.Join(",", node.GetComponents<Component>().Where(c => c && !(c is Transform)).Select(c => c.GetType().Name));
             string text = node.GetComponent<TMPro.TMP_Text>() is TMPro.TMP_Text t ? $" \"{t.text}\" {t.fontSize}" : "";
             output.Append(' ', depth * 2).Append(node.name).Append(node.gameObject.activeSelf ? "" : " (off)")
-                .Append(rect ? $" {rect.rect.size}" : "").Append(" [").Append(components).Append(']').Append(text).AppendLine();
+                .Append(rect ? $" {rect.rect.size} at {rect.anchoredPosition} anchors {rect.anchorMin}-{rect.anchorMax} offsets {rect.offsetMin}/{rect.offsetMax}" : "").Append(" [").Append(components).Append(']').Append(text).AppendLine();
             if (depth > 8) return;
             foreach (Transform child in node)
             {

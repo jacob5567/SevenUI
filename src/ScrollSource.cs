@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using RoR2;
 using RoR2.UI;
@@ -9,17 +10,20 @@ using static SevenUI.PickerUi;
 
 namespace SevenUI
 {
-    // The two scrappers' panels: the item scrapper's (ScrapperPickerPanel, a PickupPickerPanel laid out its own way) and
-    // the Drone Scrapper's (DLC3, a class of its own). Both are built alike: under the content (MainPanel/Juice) sit the
-    // title (Label), the legend and Cancel, and the game's art, and ScrapperDetailsVertical holds a scroll view of the
-    // buttons beside the inspect panel that shows the hovered option, what it scraps into and the game's name and
-    // description of it. Both are styled the same (J2 design E, Jacob's pick, 2026-11-23): a grid of slots that scrolls
-    // when long, the hovered option's description under it, and the exchange strip (PickerExchange) across the bottom;
-    // the game's inspect panel is hidden, as the strip says what it did.
-    internal sealed class ScrapperSource : PickerSource
+    // The panels whose buttons sit in a scroll view: the two scrappers' (the item scrapper's ScrapperPickerPanel, a
+    // PickupPickerPanel laid out its own way, and the Drone Scrapper's, DLC3, a class of its own), and the item pickers
+    // built from the scrapper's prefab (the Solus vendor's, the acolyte unlock's, the trials' and Ultima's, which add a
+    // ConstantSizeContainer above the content) or laid out their own way (the rebirth shrine's, whose scroll view sits in
+    // BGContainer/InventoryContainer/SettingsSubPanel, with the title and Cancel in containers of their own). Under the
+    // content (Juice) sit the title (Label), the legend and Cancel, and the game's art, and a part such as
+    // ScrapperDetailsVertical holds the scroll view, sometimes beside the inspect panel that shows the hovered option.
+    // All are styled alike (J2 design E, Jacob's pick, 2026-11-23; the other pickers flat, as Jacob chose on 2026-12-09):
+    // a grid of slots that scrolls when long and the hovered option's description under it; the scrappers add the
+    // exchange strip (PickerExchange) across the bottom. The game's inspect panel and art are hidden.
+    internal sealed class ScrollSource : PickerSource
     {
-        // The prefabs' parts, by path: under the panel, under the content and on each button.
-        private const string JuicePath = PickerPanel.MainPanelName + "/Juice";
+        // The prefabs' parts, by name: the content, and under it.
+        private const string JuiceName = "Juice";
         private const string DetailsPath = "ScrapperDetailsVertical";
         private const string InspectName = "InspectPanel";
         private const string AreaPath = "InspectPanelArea";
@@ -42,14 +46,20 @@ namespace SevenUI
         private readonly DroneScrapperPickerPanel dronePanel;
         private readonly Transform contentRoot;
         private readonly RectTransform inspect;
+        private readonly bool scrapper;
         private readonly PickerScroll scroll = new PickerScroll();
+        private StackChange? change;
+        // The parts stretched to fill their parent, which the game's UIJuice puts back to the size it saved as its open
+        // transition ends (the rebirth shrine's content and SettingsSubPanel).
+        private readonly List<RectTransform> filled = new List<RectTransform>();
         private StyleRecorder recorder;
 
-        private ScrapperSource(Component panel, RectTransform mainPanel, RectTransform juice, Transform contentRoot)
+        private ScrollSource(Component panel, RectTransform mainPanel, RectTransform juice, Transform contentRoot)
         {
             this.panel = panel;
             itemPanel = panel as PickupPickerPanel;
             dronePanel = panel as DroneScrapperPickerPanel;
+            scrapper = dronePanel || panel.name.StartsWith(ItemScrapperName, StringComparison.Ordinal);
             this.contentRoot = contentRoot;
             MainPanel = mainPanel;
             Juice = juice;
@@ -85,29 +95,46 @@ namespace SevenUI
 
         public override float MinWidth => ScrapperMinWidth;
 
-        public override bool Exchanges => true;
+        public override bool Exchanges => scrapper;
+
+        // The title, legend and Cancel, wherever under the content the game put them; Prepare moves them up into it.
+        public override Transform TitlePart => FindPart(PickerPanel.TitleName);
 
         // The item scrapper's game grid is one row of up to a dozen; it wraps at six, as the Drone Scrapper's mock-up.
         public override int ColumnCap => ItemColumns;
 
         public override Transform ContentRoot => contentRoot;
 
-        public static ScrapperSource For(DroneScrapperPickerPanel panel) =>
+        public static ScrollSource For(DroneScrapperPickerPanel panel) =>
             panel && panel.buttonContainer && panel.gridlayoutGroup ? Find(panel, panel.buttonContainer) : null;
 
-        // Only the item scrapper's panel; the other item pickers are PickupSource's.
-        public static ScrapperSource For(PickupPickerPanel panel)
+        // The item scrapper's panel, and the game's own item panels with their buttons in a scroll view; the plain
+        // pickers are PickupSource's, and the CHEF's CraftingSource's.
+        public static ScrollSource For(PickupPickerPanel panel)
         {
             if (!panel || panel.GetType() != typeof(PickupPickerPanel) || !panel.buttonContainer || !panel.gridlayoutGroup) return null;
-            if (!panel.name.StartsWith(ItemScrapperName, StringComparison.Ordinal)) return null;
+            if (!panel.name.StartsWith(ItemScrapperName, StringComparison.Ordinal) && !InScrollView(panel.buttonContainer)) return null;
             return Find(panel, panel.buttonContainer);
         }
 
-        private static ScrapperSource Find(Component panel, RectTransform buttons)
+        // Buttons under a viewport under a scroll view.
+        private static bool InScrollView(Transform buttons)
+        {
+            Transform viewport = buttons.parent;
+            Transform scrollView = viewport ? viewport.parent : null;
+            return scrollView && scrollView.GetComponent<ScrollRect>();
+        }
+
+        private static ScrollSource Find(Component panel, RectTransform buttons)
         {
             Transform mainPanel = panel.transform.Find(PickerPanel.MainPanelName);
-            Transform juice = panel.transform.Find(JuicePath);
-            if (!mainPanel || !juice) return null;
+            // The content: the nearest part named so above the buttons, under the main panel.
+            Transform juice = buttons.parent;
+            while (juice && juice.name != JuiceName)
+            {
+                juice = juice.parent;
+            }
+            if (!mainPanel || !juice || !juice.IsChildOf(mainPanel)) return null;
             Transform details = juice.Find(DetailsPath);
             // The part of the content that holds the buttons, should it be renamed: the one the buttons are under.
             if (!details || !buttons.IsChildOf(details))
@@ -119,7 +146,7 @@ namespace SevenUI
                 }
             }
             if (!details) return null;
-            return new ScrapperSource(panel, (RectTransform)mainPanel, (RectTransform)juice, details);
+            return new ScrollSource(panel, (RectTransform)mainPanel, (RectTransform)juice, details);
         }
 
         public override bool TryGetOptions(out object options, out int count, out ReadOnlyCollection<MPButton> elements)
@@ -144,7 +171,8 @@ namespace SevenUI
             if (itemPanel)
             {
                 UniquePickup pickup = itemPanel.pickupOptions[index].pickup;
-                return PickerEntry.ForPickup(PickupCatalog.GetPickupDef(pickup.pickupIndex), StackChange.None,
+                change ??= scrapper ? StackChange.None : PickupSource.ChangeOf(itemPanel);
+                return PickerEntry.ForPickup(PickupCatalog.GetPickupDef(pickup.pickupIndex), change.Value,
                     !pickup.isTempItem && !pickup.isRental);
             }
             return PickerEntry.ForDrone(DroneCatalog.GetDroneDef(dronePanel.droneOptions[index].droneIndex));
@@ -158,6 +186,7 @@ namespace SevenUI
         // power of its upgrades). Reads only; BeginScrapping is [Server] and takes the items, never call it.
         public override Exchange ExchangeOf(int index)
         {
+            if (!scrapper) return null;
             Exchange exchange = new Exchange();
             if (itemPanel)
             {
@@ -205,24 +234,49 @@ namespace SevenUI
         }
 
         // The scroll view and the layout around it are the game's, which sized them to its panel; they are placed by hand
-        // now, so their layout groups step aside. The title, legend, Cancel and the game's art are the content's own
-        // children, as in the other pickers, which PickerPanel styles and hides.
+        // now, so their layout groups step aside, and every part between the content and the scroll view fills the
+        // content, with the game's art beside them hidden. The title, legend and Cancel become the content's own
+        // children, as in the other pickers, which PickerPanel styles and hides the rest of the content around.
         public override void Prepare(StyleRecorder recorder)
         {
             this.recorder = recorder;
+            filled.Clear();
             RecordArea();
             // The game's layout settles after the panel opens; what is recorded is what it settles to.
             LayoutRebuilder.ForceRebuildLayoutImmediate(MainPanel);
             Transform viewport = ButtonContainer.parent;
             Transform scrollView = viewport ? viewport.parent : null;
-            foreach (Transform part in new[] { contentRoot, scrollView, viewport })
+            foreach (string name in new[] { PickerPanel.TitleName, PickerPanel.LegendName, PickerPanel.CancelName })
+            {
+                MoveIntoContent(FindPart(name));
+            }
+            FillMainPanel();
+            ScrollRect scrollRect = scrollView ? scrollView.GetComponent<ScrollRect>() : null;
+            if (scrollRect)
+            {
+                // The rebirth shrine's bars sit beside its scroll view rather than in it.
+                MoveInto(scrollRect.verticalScrollbar, scrollView);
+                MoveInto(scrollRect.horizontalScrollbar, scrollView);
+            }
+            for (Transform level = scrollView ? scrollView.parent : null; level && level != Juice; level = level.parent)
+            {
+                recorder.RecordRect((RectTransform)level);
+                recorder.Disable(level.GetComponent<LayoutGroup>());
+                recorder.Disable(level.GetComponent<ContentSizeFitter>());
+                Fill((RectTransform)level);
+                if (level != contentRoot)
+                {
+                    recorder.Disable(level.GetComponent<Image>());
+                }
+                HideBeside(level, scrollView);
+            }
+            foreach (Transform part in new[] { scrollView, viewport })
             {
                 if (!part) continue;
                 recorder.RecordRect((RectTransform)part);
                 recorder.Disable(part.GetComponent<LayoutGroup>());
                 recorder.Disable(part.GetComponent<ContentSizeFitter>());
             }
-            PickerPanel.Stretch((RectTransform)contentRoot);
             // Cancel fits itself to the game's preferred size for it (200 by 48), which would undo the pickers' size.
             Transform cancel = Juice.Find(PickerPanel.CancelName);
             recorder.Disable(cancel ? cancel.GetComponent<ContentSizeFitter>() : null);
@@ -233,10 +287,87 @@ namespace SevenUI
             {
                 Transform label = Juice.Find(PickerPanel.TitleName);
                 TMP_Text title = label ? label.GetComponent<TMP_Text>() : null;
-                SevenUIPlugin.Log.LogInfo($"{(Drones ? "Drone Scrapper" : "Scrapper")} parts: content {Found(Juice)}, title {Found(label)}" +
+                SevenUIPlugin.Log.LogInfo($"{panel.name} parts: content {Found(Juice)}, title {Found(label)}" +
                                           (title ? $" text \"{title.text}\"" : " without a text") +
                                           $", buttons in {Found(contentRoot)}, scroll view {Found(scrollView)}, inspect {Found(inspect)}, " +
                                           $"legend {Found(Juice.Find(PickerPanel.LegendName))}, cancel {Found(Juice.Find(PickerPanel.CancelName))}");
+            }
+        }
+
+        // A part of the content by name: its own child, or the nearest one deeper down, outside the buttons.
+        private Transform FindPart(string name)
+        {
+            Transform own = Juice.Find(name);
+            if (own) return own;
+            Queue<Transform> next = new Queue<Transform>();
+            next.Enqueue(Juice);
+            while (next.Count > 0)
+            {
+                foreach (Transform child in next.Dequeue())
+                {
+                    if (child == ButtonContainer) continue;
+                    if (child.name == name) return child;
+                    next.Enqueue(child);
+                }
+            }
+            return null;
+        }
+
+        private void MoveIntoContent(Transform part)
+        {
+            if (part && part.parent != Juice)
+            {
+                MoveInto(part, Juice);
+            }
+        }
+
+        // Moves a part under another, as the restyle needs it, and back where it was with the game's look.
+        private void MoveInto(Component part, Transform parent)
+        {
+            if (!part || !parent || part.transform.parent == parent) return;
+            Transform moved = part.transform;
+            Transform home = moved.parent;
+            int index = moved.GetSiblingIndex();
+            recorder.RecordRect((RectTransform)moved);
+            recorder.OnRestore(() =>
+            {
+                if (moved && home)
+                {
+                    moved.SetParent(home, false);
+                    moved.SetSiblingIndex(index);
+                }
+            });
+            moved.SetParent(parent, false);
+        }
+
+        // The content fills the main panel, which the restyle sizes: the trials' and Ultima's sits in a
+        // ConstantSizeContainer the size of their art, and the rebirth shrine's is shorter than its main panel.
+        private void FillMainPanel()
+        {
+            for (Transform level = Juice; level && level != MainPanel; level = level.parent)
+            {
+                recorder.RecordRect((RectTransform)level);
+                Fill((RectTransform)level);
+            }
+        }
+
+        private void Fill(RectTransform part)
+        {
+            PickerPanel.Stretch(part);
+            filled.Add(part);
+        }
+
+        private static bool Fills(RectTransform part) =>
+            part.anchorMin == Vector2.zero && part.anchorMax == Vector2.one && part.offsetMin == Vector2.zero && part.offsetMax == Vector2.zero;
+
+        // The game's art beside the way down to the buttons, such as the rebirth shrine's frames and fades; the
+        // scrollbars stay, styled, and the inspect panel is HideInspect's.
+        private void HideBeside(Transform level, Transform scrollView)
+        {
+            foreach (Transform child in level)
+            {
+                if (child == scrollView || scrollView.IsChildOf(child) || child == inspect || child.GetComponent<Scrollbar>()) continue;
+                recorder.SetActive(child.gameObject, false);
             }
         }
 
@@ -279,17 +410,26 @@ namespace SevenUI
             recorder.SetActive(inspect.gameObject, false);
         }
 
-        // The game turns parts of the inspect panel on as an option is hovered; the panel itself stays off.
+        // The game turns parts of the inspect panel on as an option is hovered; the panel itself stays off. The parts
+        // stretched to fill their parent are stretched again once UIJuice has put them back.
         public override void KeepShown()
         {
             if (inspect && inspect.gameObject.activeSelf)
             {
                 inspect.gameObject.SetActive(false);
             }
+            foreach (RectTransform part in filled)
+            {
+                if (part && !Fills(part))
+                {
+                    PickerPanel.Stretch(part);
+                }
+            }
         }
 
         public override void Restored()
         {
+            filled.Clear();
             if (MainPanel)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(MainPanel);

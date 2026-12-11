@@ -508,13 +508,27 @@ namespace SevenUI.Tests
 
             // As the lemurian egg's and Ultima's sometimes are, opened from a cube rather than their own interactables.
             if (!opened) throw h.Skip("the game closed the panel as it opened, from a Command cube");
+            if (Array.IndexOf(ScrollPanels, name) >= 0)
+            {
+                throw h.Fail($"SevenUI left {opened.name} in the game's look; {LayoutOf(opened)}");
+            }
             h.Log($"{name}: SevenUI leaves {opened.name} in the game's look; {LayoutOf(opened)}");
+            System.Text.StringBuilder tree = new System.Text.StringBuilder();
+            ScreenshotScenarios.DescribeTree(opened.transform, 0, tree);
+            h.Log($"{name} tree:\n{tree}");
             string parts = string.Join(", ", opened.GetComponentsInChildren<Transform>(true)
                 .Where(part => part.name.StartsWith(SevenUIPrefix)).Select(part => part.name).Distinct());
             if (parts.Length > 0) throw h.Fail($"the unstyled panel has the mod's {parts}");
             yield return h.Wait(SettleSeconds);
             yield return h.Screenshot("game");
         }
+
+        // The panels whose buttons sit in a scroll view, which ScrollSource styles as it does the scrapper's (N1, all six
+        // flat, Jacob's pick, 2026-12-09).
+        private static readonly string[] ScrollPanels =
+        {
+            "rebirth", "solus_vendor", "acolyte_unlock", "trial_initial", "trial_blessing_b", "ultima_potential",
+        };
 
         // Where a panel's buttons sit, for telling why PickupSource turned it down: the path from the panel to the button
         // container, and whether it has the main panel and grid the restyle expects.
@@ -828,7 +842,7 @@ namespace SevenUI.Tests
         private static string GridAsCanvas(PickerPanel panel)
         {
             if (!panel.Alive) return "the panel closed";
-            if (!panel.MainPanel.Find("Juice/" + PickerPanel.BackdropName)) return "the panel has no backdrop";
+            if (!panel.Source.Juice.Find(PickerPanel.BackdropName)) return "the panel has no backdrop";
             GridLayoutGroup grid = panel.Panel.gridlayoutGroup;
             // The game's columns, or fewer where the mod caps them (the item scrapper's, at six).
             int cap = panel.Source.ColumnCap;
