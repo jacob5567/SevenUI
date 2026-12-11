@@ -139,13 +139,19 @@ namespace SevenUI
         // The item pickers, the item scrapper's panel (the same class, laid out as the Drone Scrapper's), or the CHEF's.
         public static PickerPanel For(PickupPickerPanel panel, HUD hud)
         {
-            PickerSource source = (PickerSource)PickupSource.For(panel) ?? (PickerSource)ScrapperSource.For(panel) ?? CraftingSource.For(panel);
+            PickerSource source = (PickerSource)PickupSource.For(panel) ?? (PickerSource)CraftingSource.For(panel) ?? ScrollSource.For(panel);
             return source != null ? new PickerPanel(source, hud) : null;
         }
 
         public static PickerPanel For(DroneScrapperPickerPanel panel, HUD hud)
         {
-            ScrapperSource source = ScrapperSource.For(panel);
+            ScrollSource source = ScrollSource.For(panel);
+            return source != null ? new PickerPanel(source, hud) : null;
+        }
+
+        public static PickerPanel For(RemoteOperationDronePickerPanel panel, HUD hud)
+        {
+            ScrollSource source = ScrollSource.For(panel);
             return source != null ? new PickerPanel(source, hud) : null;
         }
 
@@ -155,7 +161,7 @@ namespace SevenUI
         public Component Component => source.Component;
 
         // The item panel's own class (the item pickers' and the item scrapper's); null for the Drone Scrapper's.
-        public PickupPickerPanel Panel => (source as PickupSource)?.Panel ?? (source as ScrapperSource)?.ItemPanel ?? (source as CraftingSource)?.Panel;
+        public PickupPickerPanel Panel => (source as PickupSource)?.Panel ?? (source as ScrollSource)?.ItemPanel ?? (source as CraftingSource)?.Panel;
 
         public bool Styled => shownOptions != null;
 

@@ -62,7 +62,8 @@ namespace SevenUI
             { "DuplicatorMilitary", Tinted(PrinterIcon, Palette.CountLegendary) },
             { "DuplicatorWild", Tinted(PrinterIcon, Palette.CountBoss) },
             { "Scrapper", "scrapper" },
-            { "DroneScrapper", "scrapper" },
+            // The Drone Scrapper (DLC3), its own: the model's funnel with its grinder teeth (Jacob, 2026-12-10).
+            { "DroneScrapper", "dronescrapper" },
             { "DrifterHoard", "scrapper" },
             { "DroneAssemblyStation", "printer" },
             { "DroneCombinerStation", "printer" },
@@ -169,7 +170,8 @@ namespace SevenUI
             ("MultiShop", "terminal"),
             ("TrialMultiShop", "terminal"),
             ("Duplicator", "printer"),
-            ("SolusVendorShrine", "scrapper"),
+            // The Charity Node (DLC3) is built on the scrapper's model, but isn't one; the question mark (Jacob, 2026-12-10).
+            ("SolusVendorShrine", QuestionMarkIcon),
             ("ShrineChance", "chance"),
             ("ShrineBlood", "blood"),
             ("ShrineCombat", "combat"),

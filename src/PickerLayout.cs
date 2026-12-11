@@ -147,10 +147,9 @@ namespace SevenUI
                 float slotSize = source.GridSlotSize;
                 float slotGap = source.GridSlotGap;
                 float gridPadding = source.GridPadding;
-                // A capped grid is as wide as its full rows, so a short row starts at the left of the others, and sits
-                // centered in the panel.
-                int fullColumns = source.ColumnCap > 0 ? Mathf.Max(columns, Mathf.Min(source.MaxColumnCount, source.ColumnCap)) : columns;
-                float gridWidth = fullColumns * slotSize + (fullColumns - 1) * slotGap + 2f * gridPadding;
+                // The grid is as wide as its columns, which are its full rows' when it has more than one, so a short last
+                // row starts at the left of the others, and a single row sits centered in the panel.
+                float gridWidth = columns * slotSize + (columns - 1) * slotGap + 2f * gridPadding;
                 float gridHeight = rows * slotSize + (rows - 1) * slotGap + 2f * gridPadding;
                 // A scrapper's panel is as wide as its exchange strip needs for its widest option.
                 float width = Mathf.Max(Mathf.Max(source.MinWidth, gridWidth + 2f * PaddingX), exchange.NeededWidth());

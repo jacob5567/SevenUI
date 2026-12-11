@@ -92,6 +92,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "ntormat_pages_follow_key_item", Stages.TitanicPlains, NtormatPagesFollowKeyItem);
             yield return new Scenario(1, "top_is_flat", Stages.TitanicPlains, TopIsFlat);
             yield return new Scenario(1, "item_icons_are_flat", Stages.TitanicPlains, ItemIconsAreFlat);
+            yield return new Scenario(1, "item_icon_rims", Stages.TitanicPlains, ItemIconRims);
             yield return new Scenario(1, "item_count_clear_of_marks", Stages.TitanicPlains, ItemCountClearOfMarks);
             yield return new Scenario(1, "item_bar_icons_on_one_grid", Stages.TitanicPlains, ItemBarIconsOnOneGrid);
             yield return new Scenario(1, "prompt_is_flat", Stages.TitanicPlains, PromptIsFlat);
@@ -1016,6 +1017,76 @@ namespace SevenUI.Tests
             yield return h.ExpectItemIconsFlat();
         }
 
+        // One item of each tier on the item bar: each icon shows SevenUI's copy of its picture, its rim in the tier's shade
+        // (the first painted pixel in from the left, at mid height, has the shade's hue); with IconRimShades off the
+        // game's pictures come back, and SevenUI's with it on again.
+        private static IEnumerator ItemIconRims(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.IconRimShades, true);
+            foreach (string item in RimItems)
+            {
+                h.Cmd($"{Commands.GiveItem} {item} 1");
+            }
+            HUD hud = SevenUIChecks.HudRoot(h).GetComponent<HUD>();
+            foreach (bool shaded in new[] { true, false, true })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.IconRimShades, shaded);
+                yield return h.Until(() => RimProblem(hud, shaded) == null, () => $"{RimProblem(hud, shaded)} {h.Diagnosis()}");
+            }
+            // The item bar each way, for a look: the game's rims, then SevenUI's.
+            foreach ((bool shaded, string label) in new[] { (false, "game"), (true, "sevenui") })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.IconRimShades, shaded);
+                yield return h.Until(() => RimProblem(hud, shaded) == null, () => $"{RimProblem(hud, shaded)} {h.Diagnosis()}");
+                yield return h.Wait(0.3f);
+                yield return h.Screenshot(label);
+            }
+        }
+
+        private static readonly string[] RimItems = { GameNames.Syringe, "Feather", "Behemoth", GameNames.Knurl, "LunarDagger" };
+        private const float RimHueTolerance = 0.12f;
+
+        private static string RimProblem(HUD hud, bool shaded)
+        {
+            ItemIcon[] icons = hud.itemInventoryDisplay.GetComponentsInChildren<ItemIcon>();
+            if (icons.Length < RimItems.Length) return $"the item bar has {icons.Length} icons, not {RimItems.Length}";
+            foreach (ItemIcon icon in icons)
+            {
+                ItemDef item = ItemCatalog.GetItemDef(icon.itemIndex);
+                Texture picture = icon.image ? icon.image.texture : null;
+                if (!item || !picture) return $"an icon has no item or picture yet";
+                bool ours = IconRims.IsOurs(picture);
+                if (ours != shaded) return $"{item.name}'s icon shows {(ours ? "SevenUI's" : "the game's")} picture {picture.name}";
+                if (!shaded) continue;
+                Color shade = GameColors.OfTier(item.tier, Color.clear);
+                Texture2D readable = (Texture2D)picture;
+                int y = readable.height / 2;
+                for (int x = 0; x < readable.width; x++)
+                {
+                    Color pixel = readable.GetPixel(x, y);
+                    if (pixel.a < 0.5f) continue;
+                    if (!SameHue(pixel, shade))
+                    {
+                        return $"{item.name}'s rim at ({x}, {y}) is #{ColorUtility.ToHtmlStringRGB(pixel)}, not a shade of " +
+                               $"#{ColorUtility.ToHtmlStringRGB(shade)}";
+                    }
+                    break;
+                }
+            }
+            return null;
+        }
+
+        // The same color up to brightness: each channel's share of the brightest.
+        private static bool SameHue(Color a, Color b)
+        {
+            float ma = Mathf.Max(a.r, Mathf.Max(a.g, a.b));
+            float mb = Mathf.Max(b.r, Mathf.Max(b.g, b.b));
+            if (ma <= 0f || mb <= 0f) return false;
+            return Mathf.Abs(a.r / ma - b.r / mb) < RimHueTolerance && Mathf.Abs(a.g / ma - b.g / mb) < RimHueTolerance &&
+                   Mathf.Abs(a.b / ma - b.b / mb) < RimHueTolerance;
+        }
+
         private static IEnumerator PromptIsFlat(Harness h)
         {
             yield return h.ExpectPromptFlat();
@@ -1393,6 +1464,24 @@ namespace SevenUI.Tests
             TMP_Text run = options.Find(PauseScreenStyler.RunLineName)?.GetComponent<TMP_Text>();
             if (!title || string.IsNullOrEmpty(title.text)) return "the pause menu has no title";
             if (!run || !run.text.Contains(difficulty)) return $"the pause menu's run line is '{(run ? run.text : "")}', without '{difficulty}'";
+            // The HUD timer's digit cells fit its own font; copied into the run line they spaced its digits unevenly. The
+            // run line's own cells fit its font, and keep the time one width as it counts, as it does behind the menu in
+            // a multiplayer run, where the game doesn't pause.
+            float cell = PauseScreenStyler.DigitCell(run.font);
+            if (cell <= 0f) return $"the run line's font {(run.font ? run.font.name : "none")} has no digit width";
+            if (run.text.Contains("<mspace=0.46em>")) return $"the pause menu's run line keeps the timer's digit spacing: '{run.text}'";
+            if (!run.text.Contains("<mspace=")) return $"the pause menu's run time has no fixed-width digits: '{run.text}'";
+            // The whole line with the time's digits all 1s, then all 8s (the narrowest and widest): the same width.
+            System.Text.RegularExpressions.Regex timed = new System.Text.RegularExpressions.Regex("(<mspace=[^>]*>)([0-9]+)(</mspace>)");
+            string ones = timed.Replace(run.text, match => match.Groups[1].Value + new string('1', match.Groups[2].Length) + match.Groups[3].Value);
+            string eights = timed.Replace(run.text, match => match.Groups[1].Value + new string('8', match.Groups[2].Length) + match.Groups[3].Value);
+            float narrow = run.GetPreferredValues(ones).x;
+            float wide = run.GetPreferredValues(eights).x;
+            if (Mathf.Abs(narrow - wide) > 0.01f) return $"the run line is {narrow:0.##} wide with the time in 1s and {wide:0.##} in 8s";
+            // Each cell holds the font's widest digit, bold, so no two digits touch.
+            float eight = run.GetPreferredValues("<b>8</b>!").x - run.GetPreferredValues("!").x;
+            float celled = run.GetPreferredValues(PauseScreenStyler.FixedDigits("8", run.font) + "!").x - run.GetPreferredValues("!").x;
+            if (celled < eight - 0.5f) return $"the digit cells ({cell:0.###}em) are narrower than the font's bold 8: {celled:0.##} against {eight:0.##}";
             List<RectTransform> stacked = new List<RectTransform>();
             HashSet<float> widths = new HashSet<float>();
             List<RectTransform> quits = new List<RectTransform>();

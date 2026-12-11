@@ -41,6 +41,10 @@ namespace SevenUI
         private const string MovePinIcon = "ping_pin";
         // The game's marker for a ground ping, one of PingIndicator.defaultPingGameObjects.
         private const string MoveSpriteName = "texSprintIcon";
+        // An enemy ping's marker: SevenUI's aim reticle, white so the game's red tint colors it, in place of the
+        // game's crossed swords (texAttackIcon, PingIndicator.enemyPingGameObjects' "Enemy").
+        private const string EnemyReticleIcon = "ping_target";
+        private const string EnemySpriteName = "texAttackIcon";
 
         private static readonly Dictionary<SpriteRenderer, Swap> swaps = new Dictionary<SpriteRenderer, Swap>();
         // Every position indicator looked at, and whether it is a radar marker (its target carries a RevealedObject).
@@ -60,22 +64,25 @@ namespace SevenUI
         private static int lastFrame = -1;
         private static bool lastGameKinds;
         private static bool lastMovePin;
+        private static bool lastEnemyReticle;
 
         public static int Count => swaps.Count;
 
         // Called by each HUD's controller every frame; the work runs once a frame. With radarGameKinds, a radar marker
         // shows only the kind of object the game's marker shows (ObjectIcons.KindKeyFor), as the scanner reveals objects
-        // through walls; pings keep each object's own icon. movePin shows the pin on pings of the ground.
-        public static void Update(bool enabled, bool radarGameKinds, bool movePin)
+        // through walls; pings keep each object's own icon. movePin shows the pin on pings of the ground, enemyReticle the
+        // reticle on pings of enemies.
+        public static void Update(bool enabled, bool radarGameKinds, bool movePin, bool enemyReticle)
         {
             if (lastFrame == Time.frameCount) return;
             lastFrame = Time.frameCount;
-            if (!enabled || radarGameKinds != lastGameKinds || movePin != lastMovePin)
+            if (!enabled || radarGameKinds != lastGameKinds || movePin != lastMovePin || enemyReticle != lastEnemyReticle)
             {
                 // Turned off, or what is shown changes: put the game's back, and pick them again below.
                 RestoreAll();
                 lastGameKinds = radarGameKinds;
                 lastMovePin = movePin;
+                lastEnemyReticle = enemyReticle;
                 if (!enabled) return;
             }
             foreach (PingIndicator ping in PingIndicator.instancesList)
@@ -83,7 +90,12 @@ namespace SevenUI
                 if (!ping) continue;
                 if (ping.pingType == PingIndicator.PingType.Default)
                 {
-                    if (movePin) ShowMovePin(ping);
+                    if (movePin) ShowMarker(ping.defaultPingGameObjects, ping.gameObject, MoveSpriteName, MovePinIcon);
+                    continue;
+                }
+                if (ping.pingType == PingIndicator.PingType.Enemy)
+                {
+                    if (enemyReticle) ShowMarker(ping.enemyPingGameObjects, ping.gameObject, EnemySpriteName, EnemyReticleIcon);
                     continue;
                 }
                 if (ping.pingType != PingIndicator.PingType.Interactable || !ping.pingTarget) continue;
@@ -137,18 +149,18 @@ namespace SevenUI
             if (renderer.transform.localScale != pingIconScale) renderer.transform.localScale = pingIconScale;
         }
 
-        // The game turns its marker on for a ground ping (RebuildPing); a pooled ping keeps the pin it was given.
-        private static void ShowMovePin(PingIndicator ping)
+        // The game turns its marker on for a ground or enemy ping (RebuildPing); a pooled ping keeps the icon it was
+        // given.
+        private static void ShowMarker(GameObject[] objects, GameObject ping, string gameSprite, string icon)
         {
-            GameObject[] objects = ping.defaultPingGameObjects;
             if (objects == null) return;
             foreach (GameObject marker in objects)
             {
                 SpriteRenderer renderer = marker ? marker.GetComponent<SpriteRenderer>() : null;
                 if (!renderer || !renderer.sprite) continue;
-                if (renderer.sprite.name == MoveSpriteName || swaps.ContainsKey(renderer))
+                if (renderer.sprite.name == gameSprite || swaps.ContainsKey(renderer))
                 {
-                    Show(renderer, ping.gameObject, MovePinIcon);
+                    Show(renderer, ping, icon);
                 }
             }
         }
@@ -190,9 +202,9 @@ namespace SevenUI
             string key = keyOverride ?? (gameKind ? ObjectIcons.KindKeyFor(original) : ObjectIcons.KeyFor(target));
             // An object SevenUI has no icon for, which the game marks with its question mark, gets SevenUI's.
             if (key == null && ObjectIcons.IsGameQuestionMark(original)) key = ObjectIcons.QuestionMarkIcon;
-            // The teleporter's marker and the ground ping's pin keep their own sprite's size (and the pin its place);
-            // every other icon is the same size.
-            bool pin = key == MovePinIcon;
+            // The teleporter's marker and the ground and enemy pings' markers keep their own sprite's size (and the pin
+            // its place); every other icon is the same size.
+            bool pin = key == MovePinIcon || key == EnemyReticleIcon;
             bool keepTint = key == TeleporterMarkerIcon || pin;
             bool ownSize = keepTint && original;
             float width = ownSize ? original.bounds.size.x : ObjectIcons.IconWorldWidth;
@@ -214,7 +226,7 @@ namespace SevenUI
             if (!swap.Icon) return;
             renderer.sprite = swap.Icon;
             // The radar marker's prefab tints its sprite yellow, which would color the icon's detail; drawn untinted.
-            // The pin, all one color, keeps the ping's tint like the game's own marker.
+            // The pin and the reticle, all one color, keep the ping's tint like the game's own markers.
             if (!swap.KeepTint) renderer.color = Color.white;
             if (key == TeleporterMarkerIcon) swap.Overlay = AddOverlay(renderer, ObjectIcons.IconSprite(ObjectIcons.Shadowed(TeleporterDotIcon), width));
         }

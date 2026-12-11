@@ -210,14 +210,17 @@ namespace SevenUI.Tests
 
         // What differs from the design, or null: the look as the other pickers' (cards for a few, a grid for more, the
         // game's art hidden, the mod's parts on each option), and the game's own buttons, navigation and scrolling working.
-        private static string AsDesigned(PickerPanel panel, int count)
+        // Any drone panel: the Remote Operation one's undiscovered and unaffordable drones can't be pressed, as in the
+        // game, so they pass when pressable is false.
+        internal static string AsDesigned(PickerPanel panel, int count, bool pressable = true)
         {
             if (!panel.Alive) return "the panel closed";
             if (panel.Buttons.Count != count) return $"{panel.Buttons.Count} options are styled, not {count}";
             // The scrapper is a grid whatever the number of options.
             const bool cards = false;
             if (panel.Cards) return $"{count} options are cards, not a grid";
-            DroneScrapperPickerPanel game = (DroneScrapperPickerPanel)panel.Component;
+            Component game = panel.Component;
+            RectTransform buttons = panel.Source.ButtonContainer;
             RectTransform main = panel.MainPanel;
             if (main.rect.width <= 0f || main.rect.height <= 0f) return $"the panel is {main.rect.size} in size";
             string slots = Slots(panel);
@@ -225,7 +228,7 @@ namespace SevenUI.Tests
             for (int i = 0; i < panel.Buttons.Count; i++)
             {
                 PickerButton option = panel.Buttons[i];
-                if (!option.Button || !option.Button.interactable) return $"option {i} can't be pressed";
+                if (!option.Button || pressable && !option.Button.interactable) return $"option {i} can't be pressed";
                 string part = cards ? PickerPanel.CardName : PickerPanel.SlotName;
                 if (!option.Button.GetComponentsInChildren<Transform>(true).Any(child => child.name == part)) return $"option {i} has no {part}";
                 if (option.Button.navigation.mode != Navigation.Mode.Explicit) return $"option {i}'s gamepad navigation is {option.Button.navigation.mode}, not the game's explicit";
@@ -270,9 +273,9 @@ namespace SevenUI.Tests
             if (art.Length > 0) return $"the game's art is showing: {art}";
             ScrollRect scroll = game.GetComponentInChildren<ScrollRect>(true);
             if (!scroll || !scroll.enabled || !scroll.isActiveAndEnabled) return "the scroll view is turned off";
-            if (scroll.content != game.buttonContainer) return "the scroll view no longer scrolls the options";
+            if (scroll.content != buttons) return "the scroll view no longer scrolls the options";
             if (!scroll.viewport || !scroll.viewport.gameObject.activeInHierarchy) return "the scroll view's viewport is turned off";
-            if (!cards && game.buttonContainer.rect.height <= 0f) return "the grid has no height";
+            if (!cards && buttons.rect.height <= 0f) return "the grid has no height";
             return null;
         }
 
@@ -282,8 +285,7 @@ namespace SevenUI.Tests
         // in while an option is hovered or selected, and no outline or highlight.
         private static string Slots(PickerPanel panel)
         {
-            DroneScrapperPickerPanel game = (DroneScrapperPickerPanel)panel.Component;
-            GridLayoutGroup grid = game.gridlayoutGroup;
+            GridLayoutGroup grid = panel.Source.Grid;
             Vector2 cell = new Vector2(panel.Source.GridSlotSize, panel.Source.GridSlotSize);
             Vector2 spacing = new Vector2(panel.Source.GridSlotGap, panel.Source.GridSlotGap);
             if (!Near(grid.cellSize, cell)) return $"the grid's cells are {grid.cellSize}, not the pickers' {cell}";
@@ -319,7 +321,8 @@ namespace SevenUI.Tests
         private static string IconInset(int index, RectTransform slot, RectTransform icon)
         {
             if (!icon) return $"option {index} has no icon";
-            Image image = icon.GetComponent<Image>();
+            // An Image, or the Remote Operation panel's RawImage.
+            Graphic image = icon.GetComponent<Graphic>();
             if (!image || !image.isActiveAndEnabled) return $"option {index}'s icon is not drawn";
             Vector3[] corners = new Vector3[4];
             icon.GetWorldCorners(corners);
@@ -400,6 +403,11 @@ namespace SevenUI.Tests
         private static string Details(PickerPanel panel)
         {
             if (!panel.DetailsDescriptionText || !panel.DetailsDescriptionText.isActiveAndEnabled) return "the mod's description of the hovered drone is not showing";
+            if (!panel.Source.Exchanges)
+            {
+                Transform inspect = panel.Component.GetComponentsInChildren<Transform>(true).FirstOrDefault(part => part.name == InspectPanelName);
+                return inspect && inspect.gameObject.activeInHierarchy ? "the game's inspect panel is still showing" : null;
+            }
             return ExchangeChecks.Problem(panel);
         }
 
@@ -525,7 +533,7 @@ namespace SevenUI.Tests
             if (back.Count != game.Count) throw h.Fail($"the panel has {back.Count} parts, the game's look had {game.Count}");
         }
 
-        private static string Marks(DroneScrapperPickerPanel panel) => string.Join(", ", panel.GetComponentsInChildren<Transform>(true)
+        internal static string Marks(Component panel) => string.Join(", ", panel.GetComponentsInChildren<Transform>(true)
             .Where(part => part.name.StartsWith(SevenUIPrefix)).Select(part => part.name).Distinct());
 
         // Every part's state: whether it is on, where it is, and for what draws or lays out, whether it is enabled and in
@@ -534,7 +542,7 @@ namespace SevenUI.Tests
         private static readonly string[] HoverArt = { "HoverHighlight", "ButtonFlashPanel", "Highlight", "HoverOutline" };
         private const string InspectPanelName = "InspectPanel";
 
-        private static Dictionary<string, string> Snapshot(DroneScrapperPickerPanel panel)
+        internal static Dictionary<string, string> Snapshot(Component panel)
         {
             Dictionary<string, string> state = new Dictionary<string, string>();
             foreach (Transform part in panel.GetComponentsInChildren<Transform>(true))
@@ -542,7 +550,7 @@ namespace SevenUI.Tests
                 string path = Path(panel.transform, part);
                 RectTransform rect = part as RectTransform;
                 // The game turns a button's hover art on and off as the pointer or the selection moves, and lays out
-                // the inspect panel once a drone is shown in it, so those states depend on input, not on the mod.
+                // and fills the inspect panel once a drone is shown in it, so those states depend on input, not on the mod.
                 bool hoverArt = System.Array.IndexOf(HoverArt, part.name) >= 0;
                 bool laidOutByShow = part != panel.transform && part.GetComponentsInParent<Transform>(true)
                     .Any(up => up.name == InspectPanelName);
@@ -557,8 +565,9 @@ namespace SevenUI.Tests
                     if (behaviour is Graphic graphic)
                     {
                         look += $" {behaviour.GetType().Name}:{behaviour.enabled}";
+                        // The inspect panel's icons are the selected option's, which the game fills in as it is selected.
                         Image image = graphic as Image;
-                        look += $" {(image ? image.sprite : null)}";
+                        look += laidOutByShow ? "" : $" {(image ? image.sprite : null)}";
                         if (!inButton)
                         {
                             look += $" {graphic.color}";

@@ -31,6 +31,12 @@ namespace SevenUI.Tests
         private const int MultishopTerminals = 3;
         private const string TerminalIcon = "terminal";
         private const string PinIcon = "ping_pin";
+        // The enemy ping's reticle, and the game's crossed swords it replaces.
+        private const string ReticleIcon = "ping_target";
+        private const string EnemyGameSprite = "texAttackIcon";
+        private const string MonsterBodyMachine = "Body";
+        private const float MonsterSpawnTimeout = 10f;
+        private const float PingSettleSeconds = 1f;
         private const string ArrowIcon = "edge_arrow";
         private const string DeadIcon = "dead_mark";
         private const string DroneUpgradeIcon = "drone_upgrade";
@@ -68,6 +74,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_copy_names", Stages.TitanicPlains, CopyNames);
             yield return new Scenario(1, "object_icons_names", Stages.TitanicPlains, Names);
             yield return new Scenario(1, "object_icons_ground_ping", Stages.TitanicPlains, GroundPing);
+            yield return new Scenario(1, "object_icons_enemy_ping", Stages.TitanicPlains, EnemyPing);
             yield return new Scenario(1, "object_icons_edge_arrows", Stages.TitanicPlains, EdgeArrows);
             yield return new Scenario(1, "object_icons_dead_mark", Stages.TitanicPlains, DeadMark);
             yield return new Scenario(1, "object_icons_question_mark", Stages.TitanicPlains, QuestionMark);
@@ -76,6 +83,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "object_icons_printer_ping", Stages.TitanicPlains, PrinterPing);
             yield return new Scenario(1, "object_icons_drone_upgrade", Stages.TitanicPlains, DroneUpgrade);
             yield return new Scenario(1, "object_icons_operator_queue", Stages.TitanicPlains, OperatorQueue);
+            yield return new Scenario(1, "object_icons_world_outlines", Stages.TitanicPlains, WorldOutlines);
         }
 
         // As Drifter: each kind grabbed shows its icon on the bag card; with DrifterBagIcons off the card shows the
@@ -136,6 +144,10 @@ namespace SevenUI.Tests
             ("AccessCodesNodeON", "node"),
             ("GoldshoresBeacon", "geode"),
             ("FriendUnitUnlockInteractable", "unknown"),
+            ("DroneScrapper(Clone)", "dronescrapper"),
+            ("Scrapper(Clone)", "scrapper"),
+            // The Charity Node, on the scrapper's model, isn't one (Jacob, 2026-12-10).
+            ("SolusVendorShrine(Clone)", "unknown"),
             ("DrifterBagChest", "unknown"),
             ("ChaosModeActivator", "unknown"),
             ("LockedMage", "unknown"),
@@ -694,6 +706,69 @@ namespace SevenUI.Tests
                 () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
         }
 
+        // A ping of an enemy shows the aim reticle, with its drop shadow, at the game's marker's size, in the marker's
+        // own red. With EnemyPingReticle off, the game's crossed swords in that red.
+        private static IEnumerator EnemyPing(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);
+            h.SetConfig(SevenUIPlugin.Settings.EnemyPingReticle, true);
+            CharacterBody monster = null;
+            yield return h.Spawned<CharacterBody>($"{Commands.SpawnAi} {GameNames.ExecutableMonster} 1", found => monster = found);
+            h.OnCleanup(() =>
+            {
+                if (monster && monster.healthComponent && monster.healthComponent.alive) monster.healthComponent.Suicide();
+            });
+            yield return h.Until(() => monster && monster.GetComponent<NetworkIdentity>(), "the monster's NetworkIdentity");
+            // Out of the ground, where the marker shows over it, for the screenshot.
+            EntityStateMachine monsterBody = EntityStateMachine.FindByCustomName(monster.gameObject, MonsterBodyMachine);
+            yield return h.Until(() => !monster || !monsterBody || monsterBody.IsInMainState(), "the monster out of the ground",
+                MonsterSpawnTimeout);
+            foreach (RoR2.CharacterAI.BaseAI ai in monster.master.GetComponents<RoR2.CharacterAI.BaseAI>())
+            {
+                ai.enabled = false;
+            }
+            PingerController pinger = Harness.LocalBody.master.playerCharacterMasterController.pingerController;
+            h.OnCleanup(() =>
+            {
+                if (pinger) pinger.SetCurrentPing(new PingerController.PingInfo { active = false });
+            });
+            pinger.SetCurrentPing(new PingerController.PingInfo
+            {
+                active = true, origin = monster.corePosition, normal = Vector3.up,
+                targetNetworkIdentity = monster.GetComponent<NetworkIdentity>(),
+            });
+            SpriteRenderer renderer = null;
+            yield return h.Until(() => (renderer = EnemyPingRenderer()) && renderer.sprite &&
+                                       renderer.sprite.name == IconPrefix + ReticleIcon,
+                () => $"the reticle on the enemy ping, not {(renderer && renderer.sprite ? renderer.sprite.name : "nothing")} " +
+                      h.Diagnosis(), IconTimeout);
+            Sprite reticle = renderer.sprite;
+            Color reticleColor = renderer.color;
+            if (!ObjectIcons.HasShadow(reticle.texture)) throw h.Fail($"the reticle ({reticle.texture.name}) has no drop shadow");
+            if (reticleColor == Color.white) throw h.Fail("the reticle lost the ping's red");
+            // The ping grows in as it appears.
+            yield return h.Wait(PingSettleSeconds);
+            yield return h.Screenshot("reticle");
+
+            h.SetConfig(SevenUIPlugin.Settings.EnemyPingReticle, false);
+            yield return h.Until(() => !renderer.sprite.name.StartsWith(IconPrefix),
+                () => $"the game's marker on the enemy ping with EnemyPingReticle off, not {renderer.sprite.name}", IconTimeout);
+            if (renderer.sprite.name != EnemyGameSprite) throw h.Fail($"the game's marker is {renderer.sprite.name}, not {EnemyGameSprite}");
+            if (reticleColor != renderer.color) throw h.Fail($"the reticle was {reticleColor}, the game's marker {renderer.color}");
+            float sizeError = Mathf.Abs(renderer.sprite.bounds.size.x - reticle.bounds.size.x);
+            if (sizeError > 0.001f * reticle.bounds.size.x)
+            {
+                throw h.Fail($"the reticle is {reticle.bounds.size.x:0.###} wide in the world, the game's marker " +
+                             $"{renderer.sprite.bounds.size.x:0.###}");
+            }
+            yield return h.Screenshot("game");
+            h.Log($"enemy ping: the game's {renderer.sprite.name}, reticle {reticle.bounds.size.x:0.###} wide, in {reticleColor}");
+            h.SetConfig(SevenUIPlugin.Settings.EnemyPingReticle, true);
+            yield return h.Until(() => renderer.sprite.name == IconPrefix + ReticleIcon,
+                () => $"the reticle with EnemyPingReticle back on, not {renderer.sprite.name}", IconTimeout);
+        }
+
         // A Radar Scanner marker's edge arrow (PoiPositionIndicator's chevrons) shows SevenUI's arrow at the game's
         // chevron's width, keeping the game's tint; with EdgeArrows off, the game's chevrons.
         private static IEnumerator EdgeArrows(Harness h)
@@ -1021,6 +1096,20 @@ namespace SevenUI.Tests
             return null;
         }
 
+        private static SpriteRenderer EnemyPingRenderer()
+        {
+            foreach (PingIndicator ping in PingIndicator.instancesList)
+            {
+                if (!ping || ping.pingType != PingIndicator.PingType.Enemy || ping.enemyPingGameObjects == null) continue;
+                foreach (GameObject marker in ping.enemyPingGameObjects)
+                {
+                    SpriteRenderer renderer = marker ? marker.GetComponent<SpriteRenderer>() : null;
+                    if (renderer && renderer.gameObject.activeInHierarchy) return renderer;
+                }
+            }
+            return null;
+        }
+
         private static SpriteRenderer GroundPingRenderer()
         {
             foreach (PingIndicator ping in PingIndicator.instancesList)
@@ -1142,6 +1231,39 @@ namespace SevenUI.Tests
         };
 
         // A ping of a dropped item shows the bag with its gem in the item's tier color, a different icon per tier.
+        // A drop of each tier and an equipment: its outline in SevenUI's shade of the tier, the game's color with
+        // WorldItemOutlines off, and the shade again when turned back on; a drop whose pickup changes takes the new shade.
+        private static IEnumerator WorldOutlines(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, true);
+            List<GenericPickupController> drops = new List<GenericPickupController>();
+            foreach (PickupIndex index in WorldOutlineChecks.TierPickups())
+            {
+                GenericPickupController drop = h.SpawnPickup(GameNames.Syringe);
+                drop.Network_pickupState = new UniquePickup(index);
+                h.OnCleanup(() =>
+                {
+                    if (drop) Object.Destroy(drop.gameObject);
+                });
+                drops.Add(drop);
+            }
+            if (drops.Count < 2) throw h.Fail("fewer than two tiers of pickup could be dropped");
+            foreach (bool shaded in new[] { true, false, true })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, shaded);
+                foreach (GenericPickupController drop in drops)
+                {
+                    yield return h.Until(() => WorldOutlineChecks.OutlineProblem(drop, shaded) == null,
+                        () => $"{WorldOutlineChecks.OutlineProblem(drop, shaded)} {h.Diagnosis()}");
+                }
+            }
+            // The first drop becomes the last one's pickup, as a reroll does.
+            drops[0].Network_pickupState = drops[drops.Count - 1].Network_pickupState;
+            yield return h.Until(() => WorldOutlineChecks.OutlineProblem(drops[0], true) == null,
+                () => $"after its pickup changed, {WorldOutlineChecks.OutlineProblem(drops[0], true)} {h.Diagnosis()}");
+            h.Log($"{drops.Count} drops outlined in SevenUI's shades");
+        }
+
         private static IEnumerator ItemTier(Harness h)
         {
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, true);

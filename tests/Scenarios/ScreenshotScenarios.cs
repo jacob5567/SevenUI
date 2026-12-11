@@ -122,6 +122,8 @@ namespace SevenUI.Tests
             yield return Shot("ally_world_markers", AllyWorldMarkers);
             yield return Shot("ping_icon_fixes", PingIconFixes);
             yield return Shot("feature_icons", FeatureIcons);
+            yield return Shot("world_item_outlines", WorldItemOutlines);
+            yield return Shot("remote_operation_panel", RemoteOperationPanel);
             // Starts the teleporter, which changes the stage, so it goes last.
             yield return new Scenario(2, "boss_bar", Stages.TitanicPlains, BossBar);
         }
@@ -513,6 +515,83 @@ namespace SevenUI.Tests
             }
             yield return ShootRow(h, start, forward, drops, "dropped_items");
         }
+
+        // A row of dropped pickups, one per tier and an equipment, with the game's outlines and with SevenUI's shades on
+        // their outlines and wisps.
+        private static IEnumerator WorldItemOutlines(Harness h)
+        {
+            CharacterBody player = Harness.LocalBody;
+            Vector3 start = player.footPosition;
+            Vector3 forward = OpenGround(start);
+            yield return h.AimAt(start + forward * PingRowBack + Vector3.up * PingRowEyeHeight);
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            List<PickupIndex> pickups = WorldOutlineChecks.TierPickups();
+            List<GameObject> drops = new List<GameObject>();
+            for (int i = 0; i < pickups.Count; i++)
+            {
+                h.Teleport(RowSlot(start, right, i, pickups.Count, FeatureItemSpread));
+                yield return h.Wait(SettleSeconds);
+                GenericPickupController pickup = h.SpawnPickup(GameNames.Syringe);
+                pickup.Network_pickupState = new UniquePickup(pickups[i]);
+                h.OnCleanup(() =>
+                {
+                    if (pickup) Object.Destroy(pickup.gameObject);
+                });
+                drops.Add(pickup.gameObject);
+            }
+            h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
+            foreach ((bool outlines, string label) in new[] { (false, "game"), (true, "sevenui") })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, outlines);
+                h.Teleport(start - forward * WorldOutlineBack + Vector3.up * PingRowLift);
+                yield return h.Wait(SettleSeconds);
+                Vector3 middle = Vector3.zero;
+                foreach (GameObject drop in drops)
+                {
+                    middle += drop.transform.position / drops.Count;
+                }
+                yield return h.AimAt(middle);
+                yield return h.Wait(SettleSeconds * 2f);
+                yield return h.Screenshot(label);
+            }
+        }
+        private const float WorldOutlineBack = 4.5f;
+        // The Remote Operation drone picker in the game's look, opened with the game's cheat command (the panel is
+        // otherwise shown while dead and spectating), with money for some drones and not others, for the mockup. Its
+        // hierarchy is logged for the restyle.
+        private static IEnumerator RemoteOperationPanel(Harness h)
+        {
+            h.Cmd($"{Commands.GiveMoney} {RemoteOperationMoney}");
+            h.Cmd(RemoteOperationCommand);
+            RoR2.UI.RemoteOperationDronePickerPanel panel = null;
+            yield return h.Until(() => panel = Object.FindObjectOfType<RoR2.UI.RemoteOperationDronePickerPanel>(), "the Remote Operation panel");
+            h.OnCleanup(() =>
+            {
+                if (panel) Object.Destroy(panel.gameObject);
+            });
+            yield return h.Wait(SettleSeconds * 2f);
+            System.Text.StringBuilder tree = new System.Text.StringBuilder();
+            DescribeTree(panel.transform, 0, tree);
+            h.Log($"Remote Operation panel:\n{tree}");
+            yield return h.Screenshot("game");
+        }
+        private const string RemoteOperationCommand = "remote_operation";
+        private const int RemoteOperationMoney = 60;
+
+        internal static void DescribeTree(Transform node, int depth, System.Text.StringBuilder output)
+        {
+            RectTransform rect = node as RectTransform;
+            string components = string.Join(",", node.GetComponents<Component>().Where(c => c && !(c is Transform)).Select(c => c.GetType().Name));
+            string text = node.GetComponent<TMPro.TMP_Text>() is TMPro.TMP_Text t ? $" \"{t.text}\" {t.fontSize}" : "";
+            output.Append(' ', depth * 2).Append(node.name).Append(node.gameObject.activeSelf ? "" : " (off)")
+                .Append(rect ? $" {rect.rect.size} at {rect.anchoredPosition} anchors {rect.anchorMin}-{rect.anchorMax} offsets {rect.offsetMin}/{rect.offsetMax}" : "").Append(" [").Append(components).Append(']').Append(text).AppendLine();
+            if (depth > 8) return;
+            foreach (Transform child in node)
+            {
+                DescribeTree(child, depth + 1, output);
+            }
+        }
+
 
         // A direction, of a few around the player, with open and roughly level ground ahead for the rows and nothing in
         // the way of the view back over them; the player's own if none is.

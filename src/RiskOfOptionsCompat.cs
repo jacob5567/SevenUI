@@ -50,10 +50,13 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RadarGameKinds));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.InspectIcons));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.GroundPingPin));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.EnemyPingReticle));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.EdgeArrows));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DeadAllyMark));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DroneUpgradeMark));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.OperatorQueue));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.IconRimShades));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.WorldItemOutlines));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));

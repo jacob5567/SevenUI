@@ -91,6 +91,7 @@ namespace SevenUI
             return copy;
         }
 
-        private static string Strip(string text) => string.IsNullOrEmpty(text) ? text : SpacingTags.Replace(text, "");
+        // The timer's text without its digit-width tags, which fit only the HUD timer's own font and size.
+        internal static string Strip(string text) => string.IsNullOrEmpty(text) ? text : SpacingTags.Replace(text, "");
     }
 }

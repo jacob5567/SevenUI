@@ -139,6 +139,10 @@ namespace SevenUI.Tests
             {
                 yield return scenario;
             }
+            foreach (Scenario scenario in RemoteOperationScenarios.All())
+            {
+                yield return scenario;
+            }
         }
 
         private static IEnumerator VoidPotential(Harness h)
@@ -508,12 +512,40 @@ namespace SevenUI.Tests
 
             // As the lemurian egg's and Ultima's sometimes are, opened from a cube rather than their own interactables.
             if (!opened) throw h.Skip("the game closed the panel as it opened, from a Command cube");
-            h.Log($"{name}: SevenUI leaves {opened.name} in the game's look");
+            if (Array.IndexOf(ScrollPanels, name) >= 0)
+            {
+                throw h.Fail($"SevenUI left {opened.name} in the game's look; {LayoutOf(opened)}");
+            }
+            h.Log($"{name}: SevenUI leaves {opened.name} in the game's look; {LayoutOf(opened)}");
+            System.Text.StringBuilder tree = new System.Text.StringBuilder();
+            ScreenshotScenarios.DescribeTree(opened.transform, 0, tree);
+            h.Log($"{name} tree:\n{tree}");
             string parts = string.Join(", ", opened.GetComponentsInChildren<Transform>(true)
                 .Where(part => part.name.StartsWith(SevenUIPrefix)).Select(part => part.name).Distinct());
             if (parts.Length > 0) throw h.Fail($"the unstyled panel has the mod's {parts}");
             yield return h.Wait(SettleSeconds);
             yield return h.Screenshot("game");
+        }
+
+        // The panels whose buttons sit in a scroll view, which ScrollSource styles as it does the scrapper's (N1, all six
+        // flat, Jacob's pick, 2026-12-09).
+        private static readonly string[] ScrollPanels =
+        {
+            "rebirth", "solus_vendor", "acolyte_unlock", "trial_initial", "trial_blessing_b", "ultima_potential",
+        };
+
+        // Where a panel's buttons sit, for telling why PickupSource turned it down: the path from the panel to the button
+        // container, and whether it has the main panel and grid the restyle expects.
+        private static string LayoutOf(PickupPickerPanel panel)
+        {
+            List<string> path = new List<string>();
+            for (Transform part = panel.buttonContainer; part && part != panel.transform; part = part.parent)
+            {
+                path.Insert(0, part.name);
+            }
+            Transform main = panel.transform.Find(PickerPanel.MainPanelName);
+            return $"buttons at {string.Join("/", path)}, {PickerPanel.MainPanelName} {(main ? "found" : "missing")}, " +
+                   $"grid {(panel.gridlayoutGroup ? panel.gridlayoutGroup.name : "none")}";
         }
 
         // Scrolled to the bottom, the grid stays there as the panel is laid out again for a newly hovered option; laying
@@ -814,7 +846,7 @@ namespace SevenUI.Tests
         private static string GridAsCanvas(PickerPanel panel)
         {
             if (!panel.Alive) return "the panel closed";
-            if (!panel.MainPanel.Find("Juice/" + PickerPanel.BackdropName)) return "the panel has no backdrop";
+            if (!panel.Source.Juice.Find(PickerPanel.BackdropName)) return "the panel has no backdrop";
             GridLayoutGroup grid = panel.Panel.gridlayoutGroup;
             // The game's columns, or fewer where the mod caps them (the item scrapper's, at six).
             int cap = panel.Source.ColumnCap;
@@ -1322,7 +1354,7 @@ namespace SevenUI.Tests
         // No part of the empty look is under the panel: no message, and the grid is the game's.
         // Null when a scrolling grid (the scrappers', the CHEF's) sits centered in its panel, with its padding inside the
         // scroll view on every side, so a slot's hover outline at the edge shows whole, and its first slot at the top
-        // left of that padding: a short row starts where the full rows do.
+        // left of that padding: a short last row starts where the full rows do.
         internal static string ScrollGridPlace(PickerPanel panel)
         {
             int pad = panel.Source.GridPadding;
@@ -1336,10 +1368,11 @@ namespace SevenUI.Tests
             Rect container = RectIn(main, panel.Source.ButtonContainer);
             if (Mathf.Abs(first.xMin - container.xMin - pad) > SizeTolerance || Mathf.Abs(container.yMax - first.yMax - pad) > SizeTolerance)
                 return $"the first slot {first} isn't {pad} inside the grid's top left {container}";
-            int full = Mathf.Max(panel.Columns, Mathf.Min(panel.Source.MaxColumnCount, panel.Source.ColumnCap));
+            // As wide as its columns, so a single short row sits centered rather than at the left of an empty grid.
+            int full = panel.Columns;
             float wantWidth = full * panel.Source.GridSlotSize + (full - 1) * panel.Source.GridSlotGap + 2f * pad;
             if (Mathf.Abs(viewRect.width - wantWidth) > SizeTolerance)
-                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of {full} full columns and its padding";
+                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of its {full} columns and its padding";
             return null;
         }
 

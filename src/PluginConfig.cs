@@ -31,10 +31,13 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RadarGameKinds;
         public readonly ConfigEntry<bool> InspectIcons;
         public readonly ConfigEntry<bool> GroundPingPin;
+        public readonly ConfigEntry<bool> EnemyPingReticle;
         public readonly ConfigEntry<bool> EdgeArrows;
         public readonly ConfigEntry<bool> DeadAllyMark;
         public readonly ConfigEntry<bool> DroneUpgradeMark;
         public readonly ConfigEntry<bool> OperatorQueue;
+        public readonly ConfigEntry<bool> IconRimShades;
+        public readonly ConfigEntry<bool> WorldItemOutlines;
 
         public readonly ConfigEntry<bool> DebugLogging;
         public readonly ConfigEntry<KeyboardShortcut> DumpKey;
@@ -118,6 +121,9 @@ namespace SevenUI
             GroundPingPin = config.Bind("Icons", "GroundPingPin", true,
                 "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
                 "Off shows the game's. Only with PingIcons on.");
+            EnemyPingReticle = config.Bind("Icons", "EnemyPingReticle", true,
+                "Show a aim reticle on a ping of an enemy (\"wants to attack\") in place of the game's crossed swords, in " +
+                "the ping's red. Off shows the game's. Only with PingIcons on.");
             EdgeArrows = config.Bind("Icons", "EdgeArrows", true,
                 "Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, " +
                 "the teleporter and others, in each one's own color. Off shows the game's chevrons. Only with FlatPanels on.");
@@ -130,6 +136,13 @@ namespace SevenUI
             OperatorQueue = config.Bind("Icons", "OperatorQueue", true,
                 "Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's " +
                 "kind (combat, healing, utility). Off shows the game's. Only with FlatPanels on.");
+
+            IconRimShades = config.Bind("Icons", "IconRimShades", true,
+                "Repaint the colored rim around item icons in SevenUI's shade of their tier instead of the game's. Off " +
+                "shows the game's. Only with FlatPanels on.");
+            WorldItemOutlines = config.Bind("World", "WorldItemOutlines", false,
+                "Outline items and equipment lying in the world, and tint the wisps rising from them, in SevenUI's shade " +
+                "of their tier instead of the game's brighter tier color. Off shows the game's.");
 
             // Risk Of Options uses the section name as the menu header, so keep it exactly "Debug".
             DebugLogging = config.Bind("Debug", "DebugLogging", false,
