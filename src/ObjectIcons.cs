@@ -170,7 +170,8 @@ namespace SevenUI
             ("MultiShop", "terminal"),
             ("TrialMultiShop", "terminal"),
             ("Duplicator", "printer"),
-            ("SolusVendorShrine", "scrapper"),
+            // The Charity Node (DLC3) is built on the scrapper's model, but isn't one; the question mark (Jacob, 2026-12-10).
+            ("SolusVendorShrine", QuestionMarkIcon),
             ("ShrineChance", "chance"),
             ("ShrineBlood", "blood"),
             ("ShrineCombat", "combat"),

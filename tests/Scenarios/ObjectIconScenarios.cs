@@ -139,6 +139,8 @@ namespace SevenUI.Tests
             ("FriendUnitUnlockInteractable", "unknown"),
             ("DroneScrapper(Clone)", "dronescrapper"),
             ("Scrapper(Clone)", "scrapper"),
+            // The Charity Node, on the scrapper's model, isn't one (Jacob, 2026-12-10).
+            ("SolusVendorShrine(Clone)", "unknown"),
             ("DrifterBagChest", "unknown"),
             ("ChaosModeActivator", "unknown"),
             ("LockedMage", "unknown"),
