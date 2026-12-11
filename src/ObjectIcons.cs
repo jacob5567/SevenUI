@@ -62,7 +62,8 @@ namespace SevenUI
             { "DuplicatorMilitary", Tinted(PrinterIcon, Palette.CountLegendary) },
             { "DuplicatorWild", Tinted(PrinterIcon, Palette.CountBoss) },
             { "Scrapper", "scrapper" },
-            { "DroneScrapper", "scrapper" },
+            // The Drone Scrapper (DLC3), its own: the model's funnel with its grinder teeth (Jacob, 2026-12-10).
+            { "DroneScrapper", "dronescrapper" },
             { "DrifterHoard", "scrapper" },
             { "DroneAssemblyStation", "printer" },
             { "DroneCombinerStation", "printer" },

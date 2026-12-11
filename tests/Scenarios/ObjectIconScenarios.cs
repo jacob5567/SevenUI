@@ -137,6 +137,8 @@ namespace SevenUI.Tests
             ("AccessCodesNodeON", "node"),
             ("GoldshoresBeacon", "geode"),
             ("FriendUnitUnlockInteractable", "unknown"),
+            ("DroneScrapper(Clone)", "dronescrapper"),
+            ("Scrapper(Clone)", "scrapper"),
             ("DrifterBagChest", "unknown"),
             ("ChaosModeActivator", "unknown"),
             ("LockedMage", "unknown"),
