@@ -41,7 +41,7 @@ namespace SevenUI
         private const string MovePinIcon = "ping_pin";
         // The game's marker for a ground ping, one of PingIndicator.defaultPingGameObjects.
         private const string MoveSpriteName = "texSprintIcon";
-        // An enemy ping's marker: SevenUI's lock-on reticle, white so the game's red tint colors it, in place of the
+        // An enemy ping's marker: SevenUI's aim reticle, white so the game's red tint colors it, in place of the
         // game's crossed swords (texAttackIcon, PingIndicator.enemyPingGameObjects' "Enemy").
         private const string EnemyReticleIcon = "ping_target";
         private const string EnemySpriteName = "texAttackIcon";

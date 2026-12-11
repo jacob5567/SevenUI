@@ -122,7 +122,7 @@ namespace SevenUI
                 "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
                 "Off shows the game's. Only with PingIcons on.");
             EnemyPingReticle = config.Bind("Icons", "EnemyPingReticle", true,
-                "Show a lock-on reticle on a ping of an enemy (\"wants to attack\") in place of the game's crossed swords, in " +
+                "Show a aim reticle on a ping of an enemy (\"wants to attack\") in place of the game's crossed swords, in " +
                 "the ping's red. Off shows the game's. Only with PingIcons on.");
             EdgeArrows = config.Bind("Icons", "EdgeArrows", true,
                 "Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, " +

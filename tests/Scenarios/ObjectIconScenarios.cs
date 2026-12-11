@@ -706,7 +706,7 @@ namespace SevenUI.Tests
                 () => $"the pin with GroundPingPin back on, not {renderer.sprite.name}", IconTimeout);
         }
 
-        // A ping of an enemy shows the lock-on reticle, with its drop shadow, at the game's marker's size, in the marker's
+        // A ping of an enemy shows the aim reticle, with its drop shadow, at the game's marker's size, in the marker's
         // own red. With EnemyPingReticle off, the game's crossed swords in that red.
         private static IEnumerator EnemyPing(Harness h)
         {
