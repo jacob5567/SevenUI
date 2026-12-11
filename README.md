@@ -83,6 +83,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `DeadAllyMark` | true | Show SevenUI's red X over a dead ally's portrait on the ally cards. Off shows the game's. Only with `FlatPanels` on. |
 | `DroneUpgradeMark` | true | Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone Parts, Box of Dynamite). Off shows the game's. Only with `FlatPanels` on. |
 | `OperatorQueue` | true | Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's kind (combat, healing, utility). Off shows the game's. Only with `FlatPanels` on. |
+| `IconRimShades` | true | Repaint the colored rim around item icons in SevenUI's shade of their tier instead of the game's. Off shows the game's. Only with `FlatPanels` on. |
 | `WorldItemOutlines` | true | Outline items and equipment lying in the world in SevenUI's shade of their tier instead of the game's brighter tier color. Off shows the game's. |
 | `WorldItemParticles` | false | Tint the colored particles around items and equipment lying in the world in the same shade as their outline. Only with `WorldItemOutlines` on. |
 | `DebugLogging` | false | Log extra detail, and enable the dump key. |

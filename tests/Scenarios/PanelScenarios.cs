@@ -92,6 +92,7 @@ namespace SevenUI.Tests
             yield return new Scenario(1, "ntormat_pages_follow_key_item", Stages.TitanicPlains, NtormatPagesFollowKeyItem);
             yield return new Scenario(1, "top_is_flat", Stages.TitanicPlains, TopIsFlat);
             yield return new Scenario(1, "item_icons_are_flat", Stages.TitanicPlains, ItemIconsAreFlat);
+            yield return new Scenario(1, "item_icon_rims", Stages.TitanicPlains, ItemIconRims);
             yield return new Scenario(1, "item_count_clear_of_marks", Stages.TitanicPlains, ItemCountClearOfMarks);
             yield return new Scenario(1, "item_bar_icons_on_one_grid", Stages.TitanicPlains, ItemBarIconsOnOneGrid);
             yield return new Scenario(1, "prompt_is_flat", Stages.TitanicPlains, PromptIsFlat);
@@ -1014,6 +1015,68 @@ namespace SevenUI.Tests
             h.Cmd($"{Commands.GiveItem} {GameNames.Hoof} 1");
             yield return h.Wait(0.5f);
             yield return h.ExpectItemIconsFlat();
+        }
+
+        // One item of each tier on the item bar: each icon shows SevenUI's copy of its picture, its rim in the tier's shade
+        // (the first painted pixel in from the left, at mid height, has the shade's hue); with IconRimShades off the
+        // game's pictures come back, and SevenUI's with it on again.
+        private static IEnumerator ItemIconRims(Harness h)
+        {
+            h.SetConfig(SevenUIPlugin.Settings.FlatPanels, true);
+            h.SetConfig(SevenUIPlugin.Settings.IconRimShades, true);
+            foreach (string item in RimItems)
+            {
+                h.Cmd($"{Commands.GiveItem} {item} 1");
+            }
+            HUD hud = SevenUIChecks.HudRoot(h).GetComponent<HUD>();
+            foreach (bool shaded in new[] { true, false, true })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.IconRimShades, shaded);
+                yield return h.Until(() => RimProblem(hud, shaded) == null, () => $"{RimProblem(hud, shaded)} {h.Diagnosis()}");
+            }
+        }
+
+        private static readonly string[] RimItems = { GameNames.Syringe, "Feather", "Behemoth", GameNames.Knurl, "LunarDagger" };
+        private const float RimHueTolerance = 0.12f;
+
+        private static string RimProblem(HUD hud, bool shaded)
+        {
+            ItemIcon[] icons = hud.itemInventoryDisplay.GetComponentsInChildren<ItemIcon>();
+            if (icons.Length < RimItems.Length) return $"the item bar has {icons.Length} icons, not {RimItems.Length}";
+            foreach (ItemIcon icon in icons)
+            {
+                ItemDef item = ItemCatalog.GetItemDef(icon.itemIndex);
+                Texture picture = icon.image ? icon.image.texture : null;
+                if (!item || !picture) return $"an icon has no item or picture yet";
+                bool ours = IconRims.IsOurs(picture);
+                if (ours != shaded) return $"{item.name}'s icon shows {(ours ? "SevenUI's" : "the game's")} picture {picture.name}";
+                if (!shaded) continue;
+                Color shade = GameColors.OfTier(item.tier, Color.clear);
+                Texture2D readable = (Texture2D)picture;
+                int y = readable.height / 2;
+                for (int x = 0; x < readable.width; x++)
+                {
+                    Color pixel = readable.GetPixel(x, y);
+                    if (pixel.a < 0.5f) continue;
+                    if (!SameHue(pixel, shade))
+                    {
+                        return $"{item.name}'s rim at ({x}, {y}) is #{ColorUtility.ToHtmlStringRGB(pixel)}, not a shade of " +
+                               $"#{ColorUtility.ToHtmlStringRGB(shade)}";
+                    }
+                    break;
+                }
+            }
+            return null;
+        }
+
+        // The same color up to brightness: each channel's share of the brightest.
+        private static bool SameHue(Color a, Color b)
+        {
+            float ma = Mathf.Max(a.r, Mathf.Max(a.g, a.b));
+            float mb = Mathf.Max(b.r, Mathf.Max(b.g, b.b));
+            if (ma <= 0f || mb <= 0f) return false;
+            return Mathf.Abs(a.r / ma - b.r / mb) < RimHueTolerance && Mathf.Abs(a.g / ma - b.g / mb) < RimHueTolerance &&
+                   Mathf.Abs(a.b / ma - b.b / mb) < RimHueTolerance;
         }
 
         private static IEnumerator PromptIsFlat(Harness h)

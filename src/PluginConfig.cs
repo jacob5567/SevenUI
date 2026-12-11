@@ -35,6 +35,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> DeadAllyMark;
         public readonly ConfigEntry<bool> DroneUpgradeMark;
         public readonly ConfigEntry<bool> OperatorQueue;
+        public readonly ConfigEntry<bool> IconRimShades;
         public readonly ConfigEntry<bool> WorldItemOutlines;
         public readonly ConfigEntry<bool> WorldItemParticles;
 
@@ -133,6 +134,9 @@ namespace SevenUI
                 "Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's " +
                 "kind (combat, healing, utility). Off shows the game's. Only with FlatPanels on.");
 
+            IconRimShades = config.Bind("Icons", "IconRimShades", true,
+                "Repaint the colored rim around item icons in SevenUI's shade of their tier instead of the game's. Off " +
+                "shows the game's. Only with FlatPanels on.");
             WorldItemOutlines = config.Bind("World", "WorldItemOutlines", true,
                 "Outline items and equipment lying in the world in SevenUI's shade of their tier instead of the game's " +
                 "brighter tier color. Off shows the game's.");
