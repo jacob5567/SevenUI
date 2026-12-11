@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using RoR2;
 using RoR2.UI;
 using RoR2.UI.SkinControllers;
@@ -64,6 +66,11 @@ namespace SevenUI
         private RunInfoText run;
         private TMP_Text timer;
         private string shownRun;
+        private TMP_FontAsset builtFont;
+        private static readonly Regex Digits = new Regex("[0-9]+");
+        private static readonly Dictionary<TMP_FontAsset, float> DigitCells = new Dictionary<TMP_FontAsset, float>();
+        private const string DigitCellEnd = "</mspace>";
+        private const float BoldSpacingUnit = 0.01f;
         // The run info's texts the run line was built from; it is rebuilt only when one changes.
         private string builtTime;
         private string builtStage;
@@ -456,18 +463,56 @@ namespace SevenUI
         private void UpdateRunLine()
         {
             bool hasRun = run;
-            // Without the HUD timer's digit-width tags: their cells, sized for its condensed font, spaced the run line's
-            // Barlow digits unevenly. The menu pauses the clock, so the digits needn't be fixed-width here.
-            string time = hasRun && timer ? TightTimerFormat.Strip(timer.text) : null;
+            // The HUD timer's digit-width tags come off: their cells, sized for its condensed font, spaced the run line's
+            // Barlow digits unevenly. The digits get cells of the run line's own font instead, since the clock keeps
+            // running behind the menu in a multiplayer run (the game pauses only a single-player one: PauseManager
+            // opens the screen with NetworkServer.dontListen), and proportional digits would shift the line each second.
+            TMP_FontAsset font = runLine.font;
+            string time = hasRun && timer ? FixedDigits(TightTimerFormat.Strip(timer.text), font) : null;
             string stage = hasRun && run.StageAndLevel ? run.StageAndLevel.text : null;
             string difficulty = hasRun ? run.ShownDifficulty : null;
-            if (hasRun == builtRun && shownRun != null && Same(time, builtTime) && Same(stage, builtStage) && Same(difficulty, builtDifficulty)) return;
+            if (hasRun == builtRun && shownRun != null && Same(time, builtTime) && Same(stage, builtStage) && Same(difficulty, builtDifficulty) &&
+                font == builtFont) return;
+            builtFont = font;
             builtRun = hasRun;
             builtTime = time;
             builtStage = stage;
             builtDifficulty = difficulty;
             shownRun = RunText(time, stage, difficulty);
             runLine.text = shownRun;
+        }
+
+        // Each run of digits in a cell as wide as the font's widest digit, bold, so the time holds its width as it counts.
+        // Unchanged if the font lacks a digit (one from a fallback font): no width is known to give it.
+        internal static string FixedDigits(string time, TMP_FontAsset font)
+        {
+            if (string.IsNullOrEmpty(time)) return time;
+            float em = DigitCell(font);
+            if (em <= 0f) return time;
+            string open = "<mspace=" + em.ToString("0.###", CultureInfo.InvariantCulture) + "em>";
+            return Digits.Replace(time, match => open + match.Value + DigitCellEnd);
+        }
+
+        // The widest digit's advance in ems of the font, with the extra TMP gives a bold glyph (boldSpacing, in
+        // hundredths of an em). Cached per font: a read of its glyph table.
+        internal static float DigitCell(TMP_FontAsset font)
+        {
+            if (!font) return 0f;
+            if (DigitCells.TryGetValue(font, out float cached)) return cached;
+            float widest = 0f;
+            float pointSize = font.faceInfo.pointSize;
+            for (char digit = '0'; digit <= '9' && pointSize > 0f; digit++)
+            {
+                if (!font.characterLookupTable.TryGetValue(digit, out TMP_Character character) || character.glyph == null)
+                {
+                    widest = 0f;
+                    break;
+                }
+                widest = Mathf.Max(widest, character.glyph.metrics.horizontalAdvance);
+            }
+            float em = widest > 0f ? widest / pointSize * font.faceInfo.scale + font.boldSpacing * BoldSpacingUnit : 0f;
+            DigitCells[font] = em;
+            return em;
         }
 
         private static bool Same(string a, string b)

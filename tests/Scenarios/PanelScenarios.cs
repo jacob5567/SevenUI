@@ -1456,8 +1456,24 @@ namespace SevenUI.Tests
             TMP_Text run = options.Find(PauseScreenStyler.RunLineName)?.GetComponent<TMP_Text>();
             if (!title || string.IsNullOrEmpty(title.text)) return "the pause menu has no title";
             if (!run || !run.text.Contains(difficulty)) return $"the pause menu's run line is '{(run ? run.text : "")}', without '{difficulty}'";
-            // The HUD timer's digit cells fit its own font; copied into the run line they spaced its digits unevenly.
-            if (run.text.Contains("mspace")) return $"the pause menu's run line keeps the timer's digit spacing: '{run.text}'";
+            // The HUD timer's digit cells fit its own font; copied into the run line they spaced its digits unevenly. The
+            // run line's own cells fit its font, and keep the time one width as it counts, as it does behind the menu in
+            // a multiplayer run, where the game doesn't pause.
+            float cell = PauseScreenStyler.DigitCell(run.font);
+            if (cell <= 0f) return $"the run line's font {(run.font ? run.font.name : "none")} has no digit width";
+            if (run.text.Contains("<mspace=0.46em>")) return $"the pause menu's run line keeps the timer's digit spacing: '{run.text}'";
+            if (!run.text.Contains("<mspace=")) return $"the pause menu's run time has no fixed-width digits: '{run.text}'";
+            // The whole line with the time's digits all 1s, then all 8s (the narrowest and widest): the same width.
+            System.Text.RegularExpressions.Regex timed = new System.Text.RegularExpressions.Regex("(<mspace=[^>]*>)([0-9]+)(</mspace>)");
+            string ones = timed.Replace(run.text, match => match.Groups[1].Value + new string('1', match.Groups[2].Length) + match.Groups[3].Value);
+            string eights = timed.Replace(run.text, match => match.Groups[1].Value + new string('8', match.Groups[2].Length) + match.Groups[3].Value);
+            float narrow = run.GetPreferredValues(ones).x;
+            float wide = run.GetPreferredValues(eights).x;
+            if (Mathf.Abs(narrow - wide) > 0.01f) return $"the run line is {narrow:0.##} wide with the time in 1s and {wide:0.##} in 8s";
+            // Each cell holds the font's widest digit, bold, so no two digits touch.
+            float eight = run.GetPreferredValues("<b>8</b>!").x - run.GetPreferredValues("!").x;
+            float celled = run.GetPreferredValues(PauseScreenStyler.FixedDigits("8", run.font) + "!").x - run.GetPreferredValues("!").x;
+            if (celled < eight - 0.5f) return $"the digit cells ({cell:0.###}em) are narrower than the font's bold 8: {celled:0.##} against {eight:0.##}";
             List<RectTransform> stacked = new List<RectTransform>();
             HashSet<float> widths = new HashSet<float>();
             List<RectTransform> quits = new List<RectTransform>();
