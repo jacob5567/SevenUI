@@ -149,6 +149,12 @@ namespace SevenUI
             return source != null ? new PickerPanel(source, hud) : null;
         }
 
+        public static PickerPanel For(RemoteOperationDronePickerPanel panel, HUD hud)
+        {
+            ScrollSource source = ScrollSource.For(panel);
+            return source != null ? new PickerPanel(source, hud) : null;
+        }
+
         public bool Alive => source.Alive && mainPanel;
 
         // The game's panel, whichever class it is.

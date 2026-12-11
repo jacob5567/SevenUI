@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using RoR2;
 using RoR2.UI;
 using TMPro;
@@ -19,7 +20,9 @@ namespace SevenUI
     // ScrapperDetailsVertical holds the scroll view, sometimes beside the inspect panel that shows the hovered option.
     // All are styled alike (J2 design E, Jacob's pick, 2026-11-23; the other pickers flat, as Jacob chose on 2026-12-09):
     // a grid of slots that scrolls when long and the hovered option's description under it; the scrappers add the
-    // exchange strip (PickerExchange) across the bottom. The game's inspect panel and art are hidden.
+    // exchange strip (PickerExchange) across the bottom. The game's inspect panel and art are hidden. The Remote Operation
+    // panel (DLC3, its own class, opened while spectating) is built alike, with VerticalContainer holding its scroll view
+    // (N2, design A, Jacob's pick, 2026-12-09).
     internal sealed class ScrollSource : PickerSource
     {
         // The prefabs' parts, by name: the content, and under it.
@@ -38,12 +41,28 @@ namespace SevenUI
         // before the grid scrolls.
         internal const int ItemColumns = 10;
         private const int ShownRows = 8;
+        // The Remote Operation panel's cost in each slot, design A: Barlow at 15 canvas pixels, 5 from the slot's right
+        // and 6 from its bottom; a drone the player can't afford is drawn at this opacity with its cost in red.
+        private const string RemoteCostPart = "Text";
+        private const float RemoteCostSize = 15f * PickerPanel.Canvas;
+        private const float RemoteCostRight = 5f * PickerPanel.Canvas;
+        private const float RemoteCostBottom = 6f * PickerPanel.Canvas;
+        private const float UnaffordableAlpha = 0.35f;
         // ScrapperController.maxItemsToScrapAtATime as the class sets it, for a scrapper without one.
         private const int DefaultScrapCap = 10;
 
         private readonly Component panel;
         private readonly PickupPickerPanel itemPanel;
         private readonly DroneScrapperPickerPanel dronePanel;
+        private readonly RemoteOperationDronePickerPanel remotePanel;
+        // The Remote Operation panel's drones and buttons, which it keeps to itself: the drones as its Awake orders them,
+        // the buttons as its allocator made them, in order under the grid.
+        private readonly DroneIndex[] remoteDrones;
+        private readonly List<MPButton> remoteButtons = new List<MPButton>();
+        // Each Remote Operation slot's icon and the texture it last drew: the game's icons are drawn inside a canvas
+        // of the grid's own, and kept the mesh of their old size once the slots were resized, so nothing showed until
+        // they were marked to be drawn again.
+        private readonly List<(RawImage Icon, Texture Drawn, Vector2 Size)> remoteIcons = new List<(RawImage, Texture, Vector2)>();
         private readonly Transform contentRoot;
         private readonly RectTransform inspect;
         private readonly bool scrapper;
@@ -59,6 +78,8 @@ namespace SevenUI
             this.panel = panel;
             itemPanel = panel as PickupPickerPanel;
             dronePanel = panel as DroneScrapperPickerPanel;
+            remotePanel = panel as RemoteOperationDronePickerPanel;
+            remoteDrones = remotePanel ? RemoteDrones() : null;
             scrapper = dronePanel || panel.name.StartsWith(ItemScrapperName, StringComparison.Ordinal);
             this.contentRoot = contentRoot;
             MainPanel = mainPanel;
@@ -71,15 +92,19 @@ namespace SevenUI
         // The item scrapper's panel; null for the Drone Scrapper's.
         public PickupPickerPanel ItemPanel => itemPanel;
 
-        public bool Drones => dronePanel;
+        public bool Drones => dronePanel || remotePanel;
 
-        public override GridLayoutGroup Grid => itemPanel ? itemPanel.gridlayoutGroup : dronePanel.gridlayoutGroup;
+        // The Remote Operation panel's drone picker; null for the others.
+        public RemoteOperationDronePickerPanel RemotePanel => remotePanel;
 
-        public override RectTransform ButtonContainer => itemPanel ? itemPanel.buttonContainer : dronePanel.buttonContainer;
+        public override GridLayoutGroup Grid => itemPanel ? itemPanel.gridlayoutGroup : dronePanel ? dronePanel.gridlayoutGroup : remotePanel.gridlayoutGroup;
 
-        public override int MaxColumnCount => itemPanel ? itemPanel.maxColumnCount : dronePanel.maxColumnCount;
+        public override RectTransform ButtonContainer => itemPanel ? itemPanel.buttonContainer : dronePanel ? dronePanel.buttonContainer : remotePanel.buttonContainer;
 
-        // The Drone Scrapper's SetPickupOptions sets each button's explicit navigation; the item scrapper's panel says.
+        public override int MaxColumnCount => itemPanel ? itemPanel.maxColumnCount : dronePanel ? dronePanel.maxColumnCount : remotePanel.maxColumnCount;
+
+        // The Drone Scrapper's SetPickupOptions and the Remote Operation panel's SetUser set each button's explicit
+        // navigation; the item scrapper's panel says.
         public override bool AutomaticNavigation => itemPanel && itemPanel.automaticButtonNavigation;
 
         public override bool AlwaysGrid => true;
@@ -93,7 +118,9 @@ namespace SevenUI
 
         public override float GridSlotGap => PickerPanel.SmallSlotGap;
 
-        public override float MinWidth => ScrapperMinWidth;
+        // The Remote Operation panel keeps the game's five columns, which its gamepad navigation follows, and is as wide
+        // as they need.
+        public override float MinWidth => remotePanel ? base.MinWidth : ScrapperMinWidth;
 
         public override bool Exchanges => scrapper;
 
@@ -107,6 +134,17 @@ namespace SevenUI
 
         public static ScrollSource For(DroneScrapperPickerPanel panel) =>
             panel && panel.buttonContainer && panel.gridlayoutGroup ? Find(panel, panel.buttonContainer) : null;
+
+        // The Remote Operation panel (DLC3), opened while spectating to pick a drone to fly.
+        public static ScrollSource For(RemoteOperationDronePickerPanel panel) =>
+            panel && panel.buttonContainer && panel.gridlayoutGroup && Run.instance ? Find(panel, panel.buttonContainer) : null;
+
+        // The run's remote-op drones in the order the panel's Awake puts them: by tier, then by base cost. A read of the
+        // run's list; the panel's own copy is private.
+        private static DroneIndex[] RemoteDrones() => Run.instance.availableRemoteOpDroneList
+            .OrderBy(index => DroneCatalog.GetDroneDef(index)?.tier)
+            .ThenBy(index => DroneCatalog.GetDroneDef(index)?.remoteOpCost ?? 0)
+            .ToArray();
 
         // The item scrapper's panel, and the game's own item panels with their buttons in a scroll view; the plain
         // pickers are PickupSource's, and the CHEF's CraftingSource's.
@@ -159,6 +197,13 @@ namespace SevenUI
                 count = items != null ? items.Length : 0;
                 return items != null && elements != null && elements.Count >= items.Length;
             }
+            if (remotePanel)
+            {
+                options = remoteDrones;
+                count = remoteDrones.Length;
+                elements = RemoteButtons();
+                return elements.Count >= count;
+            }
             DroneScrapperPickerController.Option[] drones = dronePanel.droneOptions;
             options = drones;
             elements = dronePanel.buttonAllocator?.elements;
@@ -175,7 +220,24 @@ namespace SevenUI
                 return PickerEntry.ForPickup(PickupCatalog.GetPickupDef(pickup.pickupIndex), change.Value,
                     !pickup.isTempItem && !pickup.isRental);
             }
+            if (remotePanel) return PickerEntry.ForDrone(DroneCatalog.GetDroneDef(remoteDrones[index]));
             return PickerEntry.ForDrone(DroneCatalog.GetDroneDef(dronePanel.droneOptions[index].droneIndex));
+        }
+
+        // The buttons the panel made, in order: the grid's children with a button, past its turned-off template.
+        private ReadOnlyCollection<MPButton> RemoteButtons()
+        {
+            remoteButtons.Clear();
+            foreach (Transform child in remotePanel.buttonContainer)
+            {
+                if (!child.gameObject.activeSelf) continue;
+                MPButton button = child.GetComponent<MPButton>();
+                if (button)
+                {
+                    remoteButtons.Add(button);
+                }
+            }
+            return remoteButtons.AsReadOnly();
         }
 
         // What scrapping the option gives, as the game works it out (PickupCatalog.FindScrapIndexForItemTier, a lookup in
@@ -261,6 +323,7 @@ namespace SevenUI
             for (Transform level = scrollView ? scrollView.parent : null; level && level != Juice; level = level.parent)
             {
                 recorder.RecordRect((RectTransform)level);
+                Unscale(level);
                 recorder.Disable(level.GetComponent<LayoutGroup>());
                 recorder.Disable(level.GetComponent<ContentSizeFitter>());
                 Fill((RectTransform)level);
@@ -270,9 +333,11 @@ namespace SevenUI
                 }
                 HideBeside(level, scrollView);
             }
-            foreach (Transform part in new[] { scrollView, viewport })
+            foreach (Transform part in new[] { scrollView, viewport, ButtonContainer })
             {
                 if (!part) continue;
+                Unscale(part);
+                if (part == ButtonContainer) continue;
                 recorder.RecordRect((RectTransform)part);
                 recorder.Disable(part.GetComponent<LayoutGroup>());
                 recorder.Disable(part.GetComponent<ContentSizeFitter>());
@@ -283,6 +348,7 @@ namespace SevenUI
             StyleTitle();
             scroll.StyleScrollbars(recorder, scrollView);
             HideInspect();
+            StyleRemoteSlots();
             if (SevenUIPlugin.Settings.DebugLogging.Value)
             {
                 Transform label = Juice.Find(PickerPanel.TitleName);
@@ -291,6 +357,72 @@ namespace SevenUI
                                           (title ? $" text \"{title.text}\"" : " without a text") +
                                           $", buttons in {Found(contentRoot)}, scroll view {Found(scrollView)}, inspect {Found(inspect)}, " +
                                           $"legend {Found(Juice.Find(PickerPanel.LegendName))}, cancel {Found(Juice.Find(PickerPanel.CancelName))}");
+            }
+        }
+
+        // Each Remote Operation drone as design A draws it: the game's black silhouette for a drone the player hasn't
+        // discovered, which has no cost; a drone the player can't afford faded, with its cost in red; the cost in the
+        // money's color at the slot's bottom right. The game sets these once as the panel opens (SetUser), from the
+        // player's money then, so they are read once here: a button the game left pressable, and the cost text it wrote.
+        private void StyleRemoteSlots()
+        {
+            remoteIcons.Clear();
+            if (!remotePanel) return;
+            foreach (MPButton button in RemoteButtons())
+            {
+                ChildLocator parts = button.GetComponent<ChildLocator>();
+                Transform iconPart = parts ? parts.FindChild(PickerPanel.IconName) : button.transform.Find(PickerPanel.IconName);
+                Transform costPart = parts ? parts.FindChild(RemoteCostPart) : null;
+                RawImage icon = iconPart ? iconPart.GetComponent<RawImage>() : null;
+                TMP_Text cost = costPart ? costPart.GetComponent<TMP_Text>() : null;
+                bool priced = cost && !string.IsNullOrEmpty(cost.text);
+                bool unaffordable = priced && !button.interactable;
+                if (icon)
+                {
+                    remoteIcons.Add((icon, null, Vector2.zero));
+                    if (unaffordable)
+                    {
+                        recorder.Record(icon);
+                        icon.color = new Color(1f, 1f, 1f, UnaffordableAlpha);
+                    }
+                }
+                if (!cost) continue;
+                recorder.Record(cost);
+                recorder.RecordRect(cost.rectTransform);
+                PickerPanel.Stretch(cost.rectTransform);
+                cost.rectTransform.offsetMax = new Vector2(-RemoteCostRight, 0f);
+                cost.rectTransform.offsetMin = new Vector2(0f, RemoteCostBottom);
+                cost.enableAutoSizing = false;
+                cost.fontSize = RemoteCostSize;
+                cost.alignment = TextAlignmentOptions.BottomRight;
+                cost.color = unaffordable ? Palette.Debuff : Palette.Money;
+                // The game's cost is gold through the style tag its cost string wraps it in, which would hide the red.
+                bool gradient = cost.enableVertexGradient;
+                bool tags = cost.overrideColorTags;
+                TMP_Text restyled = cost;
+                recorder.OnRestore(() =>
+                {
+                    if (restyled)
+                    {
+                        restyled.enableVertexGradient = gradient;
+                        restyled.overrideColorTags = tags;
+                    }
+                });
+                cost.enableVertexGradient = false;
+                cost.overrideColorTags = true;
+            }
+        }
+
+        // The icons drawn again once each is resized, and whenever the game gives one its picture: a read of each one's
+        // texture and size per frame.
+        private void RedrawRemoteIcons()
+        {
+            for (int i = 0; i < remoteIcons.Count; i++)
+            {
+                (RawImage icon, Texture drawn, Vector2 size) = remoteIcons[i];
+                if (!icon || drawn && icon.texture == drawn && icon.rectTransform.rect.size == size) continue;
+                icon.SetAllDirty();
+                remoteIcons[i] = (icon, icon.texture, icon.rectTransform.rect.size);
             }
         }
 
@@ -351,6 +483,15 @@ namespace SevenUI
             }
         }
 
+        // The Remote Operation panel's grid is drawn at 0.7 of its size in the prefab; the slots are sized by hand now.
+        private void Unscale(Transform part)
+        {
+            if (part.localScale != Vector3.one)
+            {
+                recorder.SetLocalScale(part, Vector3.one);
+            }
+        }
+
         private void Fill(RectTransform part)
         {
             PickerPanel.Stretch(part);
@@ -391,14 +532,18 @@ namespace SevenUI
             TMP_Text title = label ? label.GetComponent<TMP_Text>() : null;
             if (!title) return;
             int lines = title.maxVisibleLines;
+            Vector4 margin = title.margin;
             recorder.OnRestore(() =>
             {
                 if (title)
                 {
                     title.maxVisibleLines = lines;
+                    title.margin = margin;
                 }
             });
             title.maxVisibleLines = TitleLines;
+            // The Remote Operation panel's title has margins, which made it measure taller than the header strip.
+            title.margin = Vector4.zero;
         }
 
         // The game's inspect panel (the hovered option's icon, the scrap it gives, and the game's name and description)
@@ -425,6 +570,7 @@ namespace SevenUI
                     PickerPanel.Stretch(part);
                 }
             }
+            RedrawRemoteIcons();
         }
 
         public override void Restored()

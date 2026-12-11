@@ -139,6 +139,10 @@ namespace SevenUI.Tests
             {
                 yield return scenario;
             }
+            foreach (Scenario scenario in RemoteOperationScenarios.All())
+            {
+                yield return scenario;
+            }
         }
 
         private static IEnumerator VoidPotential(Harness h)

@@ -6,13 +6,15 @@ using UnityEngine;
 
 namespace SevenUI
 {
-    // Restyles the HUD's Drone Scrapper panel (DLC3) as the other pick-an-item panels are (PickerPanel). It is its own
-    // class in the game, not a PickupPickerPanel, so PickerStyler never sees it.
+    // Restyles the HUD's drone panels (DLC3), the Drone Scrapper's and the Remote Operation one, as the other pick-an-item
+    // panels are (PickerPanel). Each is its own class in the game, not a PickupPickerPanel, so PickerStyler never sees
+    // them.
     internal sealed class DroneScrapperStyler : IStyler
     {
         private readonly HUD hud;
         private readonly Transform root;
         private readonly List<DroneScrapperPickerPanel> found = new List<DroneScrapperPickerPanel>();
+        private readonly List<RemoteOperationDronePickerPanel> remoteFound = new List<RemoteOperationDronePickerPanel>();
         private readonly List<PickerPanel> panels = new List<PickerPanel>();
 
         public DroneScrapperStyler(HUD hud, Transform root)
@@ -39,6 +41,16 @@ namespace SevenUI
                 styled.Update();
             }
             found.Clear();
+            root.GetComponentsInChildren(true, remoteFound);
+            foreach (RemoteOperationDronePickerPanel panel in remoteFound)
+            {
+                if (panels.Exists(styled => styled.Component == panel)) continue;
+                PickerPanel styled = PickerPanel.For(panel, hud);
+                if (styled == null) continue;
+                panels.Add(styled);
+                styled.Update();
+            }
+            remoteFound.Clear();
         }
 
         public void Restore()
@@ -69,7 +81,7 @@ namespace SevenUI
             foreach (PickerPanel panel in panels)
             {
                 if (!panel.Alive) continue;
-                output.AppendLine($"  drone scrapper {panel.Component.name}: options={panel.Buttons.Count} cards={panel.Cards} " +
+                output.AppendLine($"  drone panel {panel.Component.name}: options={panel.Buttons.Count} cards={panel.Cards} " +
                                   $"empty={panel.Empty} size={panel.MainPanel.sizeDelta}");
             }
         }
