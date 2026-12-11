@@ -1034,6 +1034,14 @@ namespace SevenUI.Tests
                 h.SetConfig(SevenUIPlugin.Settings.IconRimShades, shaded);
                 yield return h.Until(() => RimProblem(hud, shaded) == null, () => $"{RimProblem(hud, shaded)} {h.Diagnosis()}");
             }
+            // The item bar each way, for a look: the game's rims, then SevenUI's.
+            foreach ((bool shaded, string label) in new[] { (false, "game"), (true, "sevenui") })
+            {
+                h.SetConfig(SevenUIPlugin.Settings.IconRimShades, shaded);
+                yield return h.Until(() => RimProblem(hud, shaded) == null, () => $"{RimProblem(hud, shaded)} {h.Diagnosis()}");
+                yield return h.Wait(0.3f);
+                yield return h.Screenshot(label);
+            }
         }
 
         private static readonly string[] RimItems = { GameNames.Syringe, "Feather", "Behemoth", GameNames.Knurl, "LunarDagger" };
