@@ -1354,7 +1354,7 @@ namespace SevenUI.Tests
         // No part of the empty look is under the panel: no message, and the grid is the game's.
         // Null when a scrolling grid (the scrappers', the CHEF's) sits centered in its panel, with its padding inside the
         // scroll view on every side, so a slot's hover outline at the edge shows whole, and its first slot at the top
-        // left of that padding: a short row starts where the full rows do.
+        // left of that padding: a short last row starts where the full rows do.
         internal static string ScrollGridPlace(PickerPanel panel)
         {
             int pad = panel.Source.GridPadding;
@@ -1368,10 +1368,11 @@ namespace SevenUI.Tests
             Rect container = RectIn(main, panel.Source.ButtonContainer);
             if (Mathf.Abs(first.xMin - container.xMin - pad) > SizeTolerance || Mathf.Abs(container.yMax - first.yMax - pad) > SizeTolerance)
                 return $"the first slot {first} isn't {pad} inside the grid's top left {container}";
-            int full = Mathf.Max(panel.Columns, Mathf.Min(panel.Source.MaxColumnCount, panel.Source.ColumnCap));
+            // As wide as its columns, so a single short row sits centered rather than at the left of an empty grid.
+            int full = panel.Columns;
             float wantWidth = full * panel.Source.GridSlotSize + (full - 1) * panel.Source.GridSlotGap + 2f * pad;
             if (Mathf.Abs(viewRect.width - wantWidth) > SizeTolerance)
-                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of {full} full columns and its padding";
+                return $"the grid is {viewRect.width:0.#} wide, not the {wantWidth:0.#} of its {full} columns and its padding";
             return null;
         }
 
