@@ -55,8 +55,9 @@ SCALES = {"barrel": 0.65, "eqbarrel": 0.8}
 LAYER_SUFFIXES = ("_base", "_accent")
 # Glyphs and markers drawn at their final size: the ground ping's pin (ping_pin, its head filled around a hole), the
 # arrow at the screen's edge (edge_arrow, on the game's chevron's 123x68 canvas, pointing down as the game's does) and
-# the dead ally mark (dead_mark) and the drone upgrade arrow on the ally cards (drone_upgrade).
-UNSCALED = ("bag_weight", "ping_pin", "edge_arrow", "dead_mark", "drone_upgrade")
+# the dead ally mark (dead_mark) and the drone upgrade arrow on the ally cards (drone_upgrade), and the enemy ping's
+# lock-on reticle (ping_target, four chevrons at a dot, white for the game's red tint).
+UNSCALED = ("bag_weight", "ping_pin", "edge_arrow", "dead_mark", "drone_upgrade", "ping_target")
 VIEWBOX = re.compile(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"')
 # A pixel counts as drawn above this alpha.
 ALPHA_THRESHOLD = 40

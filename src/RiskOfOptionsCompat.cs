@@ -50,6 +50,7 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.RadarGameKinds));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.InspectIcons));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.GroundPingPin));
+            ModSettingsManager.AddOption(new CheckBoxOption(settings.EnemyPingReticle));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.EdgeArrows));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DeadAllyMark));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DroneUpgradeMark));

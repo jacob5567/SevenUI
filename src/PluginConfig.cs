@@ -31,6 +31,7 @@ namespace SevenUI
         public readonly ConfigEntry<bool> RadarGameKinds;
         public readonly ConfigEntry<bool> InspectIcons;
         public readonly ConfigEntry<bool> GroundPingPin;
+        public readonly ConfigEntry<bool> EnemyPingReticle;
         public readonly ConfigEntry<bool> EdgeArrows;
         public readonly ConfigEntry<bool> DeadAllyMark;
         public readonly ConfigEntry<bool> DroneUpgradeMark;
@@ -120,6 +121,9 @@ namespace SevenUI
             GroundPingPin = config.Bind("Icons", "GroundPingPin", true,
                 "Show a map pin on a ping of the ground (\"wants to move here\") in place of the game's running figure. " +
                 "Off shows the game's. Only with PingIcons on.");
+            EnemyPingReticle = config.Bind("Icons", "EnemyPingReticle", true,
+                "Show a lock-on reticle on a ping of an enemy (\"wants to attack\") in place of the game's crossed swords, in " +
+                "the ping's red. Off shows the game's. Only with PingIcons on.");
             EdgeArrows = config.Bind("Icons", "EdgeArrows", true,
                 "Show SevenUI's arrow at the screen's edge pointing to bosses, allies, pings, the Radar Scanner's markers, " +
                 "the teleporter and others, in each one's own color. Off shows the game's chevrons. Only with FlatPanels on.");

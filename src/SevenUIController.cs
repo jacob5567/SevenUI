@@ -141,7 +141,8 @@ namespace SevenUI
             // Static and shared by every HUD, and safe to repeat from each, so not one of the HUD's stylers.
             DamageNumberFont.Update(SevenUIPlugin.Settings.MonospaceDamageNumbers.Value);
             PingIcons.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.PingIcons.Value,
-                SevenUIPlugin.Settings.RadarGameKinds.Value, SevenUIPlugin.Settings.GroundPingPin.Value);
+                SevenUIPlugin.Settings.RadarGameKinds.Value, SevenUIPlugin.Settings.GroundPingPin.Value,
+                SevenUIPlugin.Settings.EnemyPingReticle.Value);
             EdgeArrows.Update(SevenUIPlugin.Settings.FlatPanels.Value && SevenUIPlugin.Settings.EdgeArrows.Value);
             PingNameFont.Update(SevenUIPlugin.Settings.BarlowPingNames.Value);
             CostHologramFont.Update(SevenUIPlugin.Settings.BarlowCosts.Value);
