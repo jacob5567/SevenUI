@@ -516,8 +516,8 @@ namespace SevenUI.Tests
             yield return ShootRow(h, start, forward, drops, "dropped_items");
         }
 
-        // A row of dropped pickups, one per tier and an equipment, shot three ways for picking a look: the game's
-        // outlines, SevenUI's shades on the outlines only, and on the outlines and particles.
+        // A row of dropped pickups, one per tier and an equipment, with the game's outlines and with SevenUI's shades on
+        // their outlines and wisps.
         private static IEnumerator WorldItemOutlines(Harness h)
         {
             CharacterBody player = Harness.LocalBody;
@@ -540,11 +540,9 @@ namespace SevenUI.Tests
                 drops.Add(pickup.gameObject);
             }
             h.SetConfig(SevenUIPlugin.Settings.PingIcons, false);
-            foreach ((bool outlines, bool particles, string label) in new[]
-                     { (false, false, "game"), (true, false, "outlines"), (true, true, "outlines_and_particles") })
+            foreach ((bool outlines, string label) in new[] { (false, "game"), (true, "sevenui") })
             {
                 h.SetConfig(SevenUIPlugin.Settings.WorldItemOutlines, outlines);
-                h.SetConfig(SevenUIPlugin.Settings.WorldItemParticles, particles);
                 h.Teleport(start - forward * WorldOutlineBack + Vector3.up * PingRowLift);
                 yield return h.Wait(SettleSeconds);
                 Vector3 middle = Vector3.zero;

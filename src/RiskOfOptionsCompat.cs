@@ -56,7 +56,6 @@ namespace SevenUI
             ModSettingsManager.AddOption(new CheckBoxOption(settings.OperatorQueue));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.IconRimShades));
             ModSettingsManager.AddOption(new CheckBoxOption(settings.WorldItemOutlines));
-            ModSettingsManager.AddOption(new CheckBoxOption(settings.WorldItemParticles));
 
             // The options menu groups these under a "Debug" header, named after their config section.
             ModSettingsManager.AddOption(new CheckBoxOption(settings.DebugLogging));

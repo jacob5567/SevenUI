@@ -39,10 +39,25 @@ namespace SevenUI.Tests
             if (def == null) return $"{drop.name} has no pickup";
             Color game = def.baseColor;
             Color wanted = shaded ? GameColors.ToCanvas(game) : game;
+            string whose = shaded ? "SevenUI's" : "the game's";
             Color shown = highlight.GetColor();
-            if (Near(shown, wanted)) return null;
-            return $"{def.internalName}'s outline is #{ColorUtility.ToHtmlStringRGB(shown)} ({highlight.highlightColor}), not " +
-                   $"{(shaded ? "SevenUI's" : "the game's")} #{ColorUtility.ToHtmlStringRGB(wanted)}";
+            if (!Near(shown, wanted))
+            {
+                return $"{def.internalName}'s outline is #{ColorUtility.ToHtmlStringRGB(shown)} ({highlight.highlightColor}), not " +
+                       $"{whose} #{ColorUtility.ToHtmlStringRGB(wanted)}";
+            }
+            // The wisps rising from it follow the outline.
+            foreach (ParticleSystem wisps in drop.pickupDisplay.coloredParticleSystems ?? new ParticleSystem[0])
+            {
+                if (!wisps) continue;
+                Color tint = wisps.main.startColor.color;
+                if (!Near(tint, wanted))
+                {
+                    return $"{def.internalName}'s {wisps.name} are #{ColorUtility.ToHtmlStringRGB(tint)}, not {whose} " +
+                           $"#{ColorUtility.ToHtmlStringRGB(wanted)}";
+                }
+            }
+            return null;
         }
 
         private static bool Near(Color a, Color b) =>

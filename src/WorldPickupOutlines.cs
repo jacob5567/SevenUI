@@ -9,9 +9,10 @@ namespace SevenUI
     // color (HighlightColor.pickup, which GetColor turns into PickupDef.baseColor). Each one is switched to
     // HighlightColor.custom with the shade as CustomColor (Jacob chose writing these two fields over a hook,
     // 2026-12-10), and put back to pickup when turned off. The look-at outline (InteractionDriver) also reads GetColor,
-    // so it follows, and its unaffordable grey still wins. With particles on, the pickup's colored particles
-    // (PickupDisplay.coloredParticleSystems, which the game tints with baseColor) take the shade too. Highlight is never
-    // synced, so other players are unaffected. PickupDef.baseColor itself is never changed: pings, chat and other mods
+    // so it follows, and its unaffordable grey still wins. The wisps rising from the pickup
+    // (PickupDisplay.coloredParticleSystems, which the game tints with baseColor) take the shade too (Jacob's pick,
+    // 2026-12-10); the glow on the ground is a separate effect per tier and stays the game's. Highlight is never synced,
+    // so other players are unaffected. PickupDef.baseColor itself is never changed: pings, chat and other mods
     // share it.
     internal static class WorldPickupOutlines
     {
@@ -19,28 +20,25 @@ namespace SevenUI
         {
             public PickupIndex Pickup;
             public PickupDisplay Display;
+            public Color Shade;
         }
 
         private static readonly Dictionary<Highlight, Tracked> tracked = new Dictionary<Highlight, Tracked>();
         private static readonly List<Highlight> gone = new List<Highlight>();
         private static bool outlinesOn;
-        private static bool particlesOn;
 
         public static int Count => tracked.Count;
 
         // Called every frame: a read of each highlight's color mode, so new and changed pickups are caught the frame the
         // game sets them up.
-        public static void Update(bool outlines, bool particles)
+        public static void Update(bool outlines)
         {
-            particles &= outlines;
             if (!outlines)
             {
                 if (outlinesOn) Restore();
                 return;
             }
-            bool particlesChanged = particles != particlesOn;
             outlinesOn = true;
-            particlesOn = particles;
 
             foreach (Highlight highlight in Highlight.readonlyHighlightList)
             {
@@ -48,16 +46,24 @@ namespace SevenUI
                 if (tracked.TryGetValue(highlight, out Tracked known))
                 {
                     // The game reset it to the pickup color, or the pickup changed (a reroll, a Command cube's choice).
-                    if (highlight.highlightColor == Highlight.HighlightColor.pickup || known.Pickup != highlight.pickupState.pickupIndex ||
-                        particlesChanged)
+                    if (highlight.highlightColor == Highlight.HighlightColor.pickup || known.Pickup != highlight.pickupState.pickupIndex)
                     {
                         Apply(highlight, known);
+                    }
+                    // PickupDisplay.RebuildModel can run again without a pickup change and re-tints the wisps.
+                    else if (ParticlesReset(known))
+                    {
+                        TintParticles(known.Display, known.Shade);
                     }
                     continue;
                 }
                 if (highlight.highlightColor != Highlight.HighlightColor.pickup) continue;
-                Tracked added = new Tracked { Display = highlight.GetComponentInParent<PickupDisplay>() };
+                Tracked added = new Tracked { Display = DisplayOf(highlight) };
                 tracked[highlight] = added;
+                if (!added.Display && SevenUIPlugin.Settings.DebugLogging.Value)
+                {
+                    SevenUIPlugin.Log.LogInfo($"World outline on {highlight.name} has no pickup display; its wisps keep the game's color");
+                }
                 Apply(highlight, added);
             }
 
@@ -71,11 +77,42 @@ namespace SevenUI
         {
             known.Pickup = highlight.pickupState.pickupIndex;
             PickupDef def = PickupCatalog.GetPickupDef(known.Pickup);
-            Color game = def != null ? def.baseColor : PickupCatalog.invalidPickupColor;
-            Color shade = GameColors.ToCanvas(game);
+            Color shade = GameColors.ToCanvas(def != null ? def.baseColor : PickupCatalog.invalidPickupColor);
+            known.Shade = shade;
             highlight.CustomColor = shade;
             highlight.highlightColor = Highlight.HighlightColor.custom;
-            TintParticles(known.Display, particlesOn ? shade : game);
+            TintParticles(known.Display, shade);
+        }
+
+        // The display whose outline this is: it can sit above the highlight or below it, as on a dropped pickup, whose
+        // root holds the interactable's own highlight and a child the display. Looked up once, as a pickup is tracked.
+        private static PickupDisplay DisplayOf(Highlight highlight)
+        {
+            PickupDisplay above = highlight.GetComponentInParent<PickupDisplay>();
+            if (above && above.highlight == highlight) return above;
+            foreach (PickupDisplay below in highlight.GetComponentsInChildren<PickupDisplay>(true))
+            {
+                if (below.highlight == highlight) return below;
+            }
+            Transform holder = highlight.transform.parent;
+            foreach (PickupDisplay near in holder ? holder.GetComponentsInChildren<PickupDisplay>(true) : new PickupDisplay[0])
+            {
+                if (near.highlight == highlight) return near;
+            }
+            return above;
+        }
+
+        // A read of the first live wisp system's color; the game tints them all together.
+        private static bool ParticlesReset(Tracked known)
+        {
+            PickupDisplay display = known.Display;
+            if (!display || display.coloredParticleSystems == null) return false;
+            foreach (ParticleSystem particles in display.coloredParticleSystems)
+            {
+                if (!particles) continue;
+                return particles.main.startColor.color != known.Shade;
+            }
+            return false;
         }
 
         private static void TintParticles(PickupDisplay display, Color color)
@@ -118,12 +155,11 @@ namespace SevenUI
             }
             tracked.Clear();
             outlinesOn = false;
-            particlesOn = false;
         }
 
         public static void Describe(System.Text.StringBuilder output)
         {
-            output.AppendLine($"  world pickup outlines: {(outlinesOn ? "on" : "off")}, particles {(particlesOn ? "on" : "off")}, {tracked.Count} tracked");
+            output.AppendLine($"  world pickup outlines: {(outlinesOn ? "on" : "off")}, {tracked.Count} tracked");
         }
     }
 }
