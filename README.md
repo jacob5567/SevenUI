@@ -84,7 +84,7 @@ Edit `BepInEx/config/sevenstack.SevenUI.cfg`, or use [Risk Of Options](https://t
 | `DroneUpgradeMark` | true | Show SevenUI's arrow on the ally card of a drone with an upgrade (Drone Upgrade Station, Spare Drone Parts, Box of Dynamite). Off shows the game's. Only with `FlatPanels` on. |
 | `OperatorQueue` | true | Show Operator's queue of drones 25% larger, in SevenUI's colors, with SevenUI's icon for each drone's kind (combat, healing, utility). Off shows the game's. Only with `FlatPanels` on. |
 | `IconRimShades` | true | Repaint the colored rim around item icons in SevenUI's shade of their tier instead of the game's. Off shows the game's. Only with `FlatPanels` on. |
-| `WorldItemOutlines` | true | Outline items and equipment lying in the world, and tint the wisps rising from them, in SevenUI's shade of their tier instead of the game's brighter tier color. Off shows the game's. |
+| `WorldItemOutlines` | false | Outline items and equipment lying in the world, and tint the wisps rising from them, in SevenUI's shade of their tier instead of the game's brighter tier color. Off shows the game's. |
 | `DebugLogging` | false | Log extra detail, and enable the dump key. |
 | `DumpKey` | F8 | With `DebugLogging` on, log each HUD's fonts and what the mod restyled. |
 

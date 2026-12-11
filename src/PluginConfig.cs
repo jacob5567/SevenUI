@@ -136,7 +136,7 @@ namespace SevenUI
             IconRimShades = config.Bind("Icons", "IconRimShades", true,
                 "Repaint the colored rim around item icons in SevenUI's shade of their tier instead of the game's. Off " +
                 "shows the game's. Only with FlatPanels on.");
-            WorldItemOutlines = config.Bind("World", "WorldItemOutlines", true,
+            WorldItemOutlines = config.Bind("World", "WorldItemOutlines", false,
                 "Outline items and equipment lying in the world, and tint the wisps rising from them, in SevenUI's shade " +
                 "of their tier instead of the game's brighter tier color. Off shows the game's.");
 
