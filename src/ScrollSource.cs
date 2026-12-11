@@ -20,9 +20,9 @@ namespace SevenUI
     // ScrapperDetailsVertical holds the scroll view, sometimes beside the inspect panel that shows the hovered option.
     // All are styled alike (J2 design E, Jacob's pick, 2026-11-23; the other pickers flat, as Jacob chose on 2026-12-09):
     // a grid of slots that scrolls when long and the hovered option's description under it; the scrappers add the
-    // exchange strip (PickerExchange) across the bottom. The game's inspect panel and art are hidden. The Remote Operation
-    // panel (DLC3, its own class, opened while spectating) is built alike, with VerticalContainer holding its scroll view
-    // (N2, design A, Jacob's pick, 2026-12-09).
+    // exchange strip (PickerExchange) across the bottom; the trials' few options are cards instead. The game's inspect
+    // panel and art are hidden. The Remote Operation panel (DLC3, its own class, opened while spectating) is built alike,
+    // with VerticalContainer holding its scroll view (N2, design A, Jacob's pick, 2026-12-09).
     internal sealed class ScrollSource : PickerSource
     {
         // The prefabs' parts, by name: the content, and under it.
@@ -32,6 +32,9 @@ namespace SevenUI
         private const string AreaPath = "InspectPanelArea";
         // The item scrapper's panel, by its prefab's name.
         private const string ItemScrapperName = "ScrapperPickerPanel";
+        // The trials' pickers (DLC4: TrialPotentialInitialPickerPanel, TrialPotentialBlessingPickerPanelB), by their
+        // prefabs' names; Ultima's is UltimalPotentialPickerPanel.
+        private const string TrialName = "TrialPotential";
         // The title is the scrapper's name and, on a second smaller line, "Turn anything into recyclable scrap!", in one
         // text; the header strip shows the first line.
         private const int TitleLines = 1;
@@ -66,6 +69,7 @@ namespace SevenUI
         private readonly Transform contentRoot;
         private readonly RectTransform inspect;
         private readonly bool scrapper;
+        private readonly bool trial;
         private readonly PickerScroll scroll = new PickerScroll();
         private StackChange? change;
         // The parts stretched to fill their parent, which the game's UIJuice puts back to the size it saved as its open
@@ -81,6 +85,7 @@ namespace SevenUI
             remotePanel = panel as RemoteOperationDronePickerPanel;
             remoteDrones = remotePanel ? RemoteDrones() : null;
             scrapper = dronePanel || panel.name.StartsWith(ItemScrapperName, StringComparison.Ordinal);
+            trial = itemPanel && panel.name.StartsWith(TrialName, StringComparison.Ordinal);
             this.contentRoot = contentRoot;
             MainPanel = mainPanel;
             Juice = juice;
@@ -107,7 +112,8 @@ namespace SevenUI
         // navigation; the item scrapper's panel says.
         public override bool AutomaticNavigation => itemPanel && itemPanel.automaticButtonNavigation;
 
-        public override bool AlwaysGrid => true;
+        // The trials' few options are cards, as the other pickers' are, up to the card limit (Jacob, 2026-12-10).
+        public override bool AlwaysGrid => !trial;
 
         public override float MaxContentHeight => ShownRows * PickerPanel.SmallSlotSize + (ShownRows - 1) * PickerPanel.SmallSlotGap
             + 2f * PickerPanel.ScrollGridPadding;
