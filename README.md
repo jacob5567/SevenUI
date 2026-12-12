@@ -21,7 +21,7 @@ Report bugs and ideas on [GitHub](https://github.com/jacob5567/SevenUI/issues).
 - The boss bar works like your health bar, with a line where the boss would be executed.
 - The countdowns for the moon's escape, Winnowing trials and Champ Rush are flat panels with a draining bar.
 
-![The game's HUD and SevenUI side by side, midway through a run](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/before-after.jpg)
+![The same moment of a run with the game's HUD (top) and SevenUI's (bottom)](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/before-after.jpg)
 
 ### Ally cards
 
@@ -30,7 +30,7 @@ Report bugs and ideas on [GitHub](https://github.com/jacob5567/SevenUI/issues).
 - When the cards would reach the chat, single allies shrink to one-line rows, and the rest fold into a "+N more" row.
 - Other players' cards stay full size and never fold.
 
-![Gunner Drones sharing an ally card beside a Gunner Turret's](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/allies.jpg)
+![Three Gunner Drones sharing an ally card above Healing Drones shrunk to one-line rows](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/allies.jpg)
 
 ### Scoreboard
 
@@ -42,6 +42,8 @@ Report bugs and ideas on [GitHub](https://github.com/jacob5567/SevenUI/issues).
 
 ![The scoreboard with four players, describing the item pointed at](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/scoreboard.jpg)
 
+![A crowded scoreboard collapsed to your tab](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/scoreboard-crowded.jpg)
+
 ### Item pickers and menus
 
 - A picker with up to six options shows them as cards, and one with more shows a grid.
@@ -50,13 +52,19 @@ Report bugs and ideas on [GitHub](https://github.com/jacob5567/SevenUI/issues).
 - With LookingGlass, item stats count the stack you'd end up with.
 - Tooltips, the pause menu and dialog boxes match the rest. Dialogs sit on a band across the screen.
 
-![An item picker](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/picker.jpg)
+![A Void Potential's three options as cards](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/picker-cards.jpg)
+
+![The item scrapper and the Drone Scrapper, each with its trade strip](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/scrappers.jpg)
+
+![The Wandering CHEF's dialog between RecipeHelper's sidebars](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/chef.jpg)
 
 ### Survivors
 
 - Operator's drone queue is 25% larger, colored by each drone's kind, with an icon for the kind.
 - Drifter's bag shows what she carries above her skills: its icon, name and weight, and how many smacks it can still take.
 - Bandit's Desperado stacks show above his special skill.
+
+![Operator's drone queue and Drifter's bag panel](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/survivors.jpg)
 
 ### Icons and markers
 
@@ -66,6 +74,8 @@ Report bugs and ideas on [GitHub](https://github.com/jacob5567/SevenUI/issues).
 - The arrows at the screen's edge are in each target's color, and a dead ally's portrait has a red X.
 - Costs over chests and shrines are in Barlow Condensed with a hard drop shadow.
 - Items lying in the world can be outlined in SevenUI's tier shades with `WorldItemOutlines` (off by default).
+
+![Printer and cost icons, and the aim reticle on a pinged enemy](https://raw.githubusercontent.com/jacob5567/SevenUI/main/docs/screenshots/icons.jpg)
 
 [SevenUI in detail](https://github.com/jacob5567/SevenUI/blob/main/docs/DETAILS.md) describes every change part by part.
 
