@@ -18,7 +18,7 @@ namespace SevenUI
         public static void Register(PluginConfig settings)
         {
             ModSettingsManager.SetModDescription(
-                "Restyles the HUD: the Barlow font, flat translucent panels, and flat bars.");
+                "A flat, translucent HUD in the Barlow font, with a new scoreboard, tooltips, item pickers and object icons.");
             Sprite icon = LoadIcon();
             if (icon)
             {
