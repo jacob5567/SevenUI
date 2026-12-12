@@ -1,3 +1,15 @@
+## 1.14.0
+
+- The colored rim around item icons is in SevenUI's shade of each tier. The new `IconRimShades` setting turns it off.
+- Items and equipment lying in the world can be outlined in SevenUI's tier shades, with the wisps rising from them tinted to match. The new `WorldItemOutlines` setting turns it on; it's off by default.
+- The pickers that kept the game's look are restyled: the rebirth shrine's, the Solus vendor's, the acolyte unlock's, the two trials' and Ultima's. The trials show their few options as cards.
+- The Remote Operation panel, where you pick a drone to fly while spectating, is a grid of slots like the Drone Scrapper's.
+- A picker grid with one short row is centered in its panel.
+- A ping of an enemy shows an aim reticle in the ping's red in place of the crossed swords. The new `EnemyPingReticle` setting turns it off.
+- The Drone Scrapper has an icon of its own, and the Charity Node shows the question mark instead of the scrapper's icon.
+- The pause menu's run time is evenly spaced and keeps one width as it counts.
+- The README, the setting descriptions and the detail page are rewritten to be shorter and plainer.
+
 ## 1.13.0
 
 - Operator's drone queue is restyled: 25% larger, each drone in a rounded slot washed with its kind's color (combat red, healing green, utility purple, gray while not ready) with SevenUI's icon for the kind, and an accent bar beside the drone your next command sends. The new `OperatorQueue` setting turns it off.
